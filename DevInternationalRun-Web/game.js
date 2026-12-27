@@ -18,9 +18,8 @@ const finalCoins = document.getElementById('final-coins');
 const finalBest = document.getElementById('final-best');
 
 const questionBar = document.getElementById('question-bar');
-const questionTag = document.getElementById('question-tag');
 const questionText = document.getElementById('question-text');
-const questionStreak = document.getElementById('question-streak');
+const questionMove = document.getElementById('question-move');
 
 const dialogueBox = document.getElementById('dialogue-box');
 const dialogueFace = document.getElementById('dialogue-face');
@@ -29,13 +28,7 @@ const dialogueText = document.getElementById('dialogue-text');
 
 // --- Save System (localStorage) ---
 const SAVE_KEY = 'dev_international_run_save_v1';
-let saveData = {
-  version: 1,
-  bestScore: 0,
-  totalCoins: 0,
-  selectedStaffId: 'all',
-  selectedExam: 'all',
-};
+let saveData = { version: 1, bestScore: 0, totalCoins: 0, selectedStaffId: 'all' };
 try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) saveData = { ...saveData, ...JSON.parse(raw) };
@@ -46,42 +39,17 @@ function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
 }
 
-// --- Exam Mode Selector ---
-const examButtons = Array.from(document.querySelectorAll('.exam-btn'));
-function syncExamPicker() {
-  examButtons.forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.exam === saveData.selectedExam);
-  });
-}
-examButtons.forEach(btn => {
-  btn.addEventListener('click', () => {
-    saveData.selectedExam = btn.dataset.exam || 'all';
-    persistSave();
-    syncExamPicker();
-  });
-});
-syncExamPicker();
-
-// --- Question Bank (JEE / NEET / 12TH) ---
-const QUESTIONS = [
-  { exam: 'JEE', q: 'Derivative of ln(x) w.r.t. x?', options: ['1/x', 'x', 'e^x'], answer: 0 },
-  { exam: 'JEE', q: 'SI unit of electric flux?', options: ['Tesla', 'N·m²/C', 'Weber'], answer: 1 },
-  { exam: 'JEE', q: 'Value of sin²θ + cos²θ?', options: ['0', '2', '1'], answer: 2 },
-  { exam: 'NEET', q: 'Powerhouse of the cell?', options: ['Ribosome', 'Mitochondria', 'Golgi'], answer: 1 },
-  { exam: 'NEET', q: 'Universal blood donor group?', options: ['O negative', 'AB positive', 'A positive'], answer: 0 },
-  { exam: 'NEET', q: 'Site of photosynthesis?', options: ['Nucleus', 'Lysosome', 'Chloroplast'], answer: 2 },
-  { exam: '12TH', q: 'Integral of cos(x) dx?', options: ['sin(x) + C', '-sin(x) + C', 'tan(x) + C'], answer: 0 },
-  { exam: '12TH', q: 'pH of pure water at 25°C?', options: ['1', '7', '14'], answer: 1 },
-  { exam: '12TH', q: 'Unit of capacitance?', options: ['Henry', 'Ohm', 'Farad'], answer: 2 },
+// --- 12th Board Question Walls (jump = low wall, slide = high overhead wall) ---
+const BOARD_12_WALLS = [
+  { q: 'd/dx (ln x) = ?', ans: '1/x', move: 'jump' },
+  { q: '∫ cos(x) dx = ?', ans: 'sin(x) + C', move: 'slide' },
+  { q: 'pH of pure water?', ans: '7', move: 'jump' },
+  { q: 'SI unit of capacitance?', ans: 'Farad', move: 'slide' },
+  { q: 'sin²θ + cos²θ = ?', ans: '1', move: 'jump' },
+  { q: 'Magnetic flux SI unit?', ans: 'Weber', move: 'slide' },
+  { q: 'd/dx (e^x) = ?', ans: 'e^x', move: 'jump' },
+  { q: 'DNA double helix models?', ans: 'Watson & Crick', move: 'slide' },
 ];
-
-function pickQuestion() {
-  const pool = saveData.selectedExam === 'all'
-    ? QUESTIONS
-    : QUESTIONS.filter(item => item.exam === saveData.selectedExam);
-  const source = pool.length ? pool : QUESTIONS;
-  return source[Math.floor(Math.random() * source.length)];
-}
 
 // --- Dialogue Data ---
 let dialogues = {};
@@ -148,9 +116,9 @@ function renderStaffPicker() {
 renderStaffPicker();
 
 let dialogueTimer = 0;
-function showCallout(staff, eventKey = 'chase', customLine = null) {
+function showCallout(staff, eventKey = 'chase') {
   const pool = (dialogues[staff.id] && dialogues[staff.id][eventKey]) || [];
-  const line = customLine || (pool.length ? pool[Math.floor(Math.random() * pool.length)] : `${staff.name}: Stop right there!`);
+  const line = pool.length ? pool[Math.floor(Math.random() * pool.length)] : `${staff.name}: Stop right there!`;
   dialogueName.textContent = staff.name;
   dialogueText.textContent = line;
   dialogueFace.src = staff.face;
@@ -311,8 +279,8 @@ const sharedLeafMat = new THREE.MeshStandardMaterial({
   metalness: 0.0,
 });
 
-// Gate Label Texture Builder
-function makeGateTexture(letter, optionText, bgHex) {
+// Question Wall Texture Builder
+function makeWallTexture(item, accentHex) {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 256;
@@ -321,17 +289,21 @@ function makeGateTexture(letter, optionText, bgHex) {
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, 512, 256);
 
-  ctx.fillStyle = bgHex;
-  ctx.fillRect(14, 14, 484, 62);
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(0, 0, 512, 54);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 36px sans-serif';
+  ctx.font = '900 26px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`OPTION ${letter}`, 256, 46);
+  ctx.fillText(`12TH • ${item.move.toUpperCase()}`, 256, 28);
 
-  ctx.font = '800 44px sans-serif';
-  ctx.fillText(String(optionText).slice(0, 18), 256, 158);
+  ctx.font = '800 32px sans-serif';
+  ctx.fillText(item.q, 256, 122);
+
+  ctx.fillStyle = '#facc15';
+  ctx.font = '900 38px sans-serif';
+  ctx.fillText(item.ans, 256, 196);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -491,16 +463,14 @@ let targetX = 0;
 let yVel = 0;
 let isJumping = false;
 let slideTimer = 0;
-let speed = 18;
+let speed = 22;
 let score = 0;
 let coins = 0;
-let streak = 0;
-let spawnTimer = 0.6;
+let spawnTimer = 0;
 let sceneryTimer = 0;
-let calloutCooldown = 6;
-let waveCounter = 0;
+let calloutCooldown = 5;
 
-const gates = [];
+const obstacles = [];
 const coinMeshes = [];
 const sceneryProps = [];
 
@@ -568,19 +538,10 @@ for (let z = -6; z >= -94; z -= 14) {
   });
 }
 
-function clearWaveGates(waveId) {
-  for (let i = gates.length - 1; i >= 0; i--) {
-    if (gates[i].userData.waveId === waveId) {
-      scene.remove(gates[i]);
-      gates.splice(i, 1);
-    }
-  }
-}
-
 function resetGame() {
-  gates.forEach(g => scene.remove(g));
+  obstacles.forEach(o => scene.remove(o));
   coinMeshes.forEach(c => scene.remove(c));
-  gates.length = 0;
+  obstacles.length = 0;
   coinMeshes.length = 0;
 
   lane = 0;
@@ -590,18 +551,15 @@ function resetGame() {
   yVel = 0;
   isJumping = false;
   slideTimer = 0;
-  speed = 18;
+  speed = 22;
   score = 0;
   coins = 0;
-  streak = 0;
-  waveCounter = 0;
-  spawnTimer = 0.6;
+  spawnTimer = 0.7;
   sceneryTimer = 0;
-  calloutCooldown = 5.5;
+  calloutCooldown = 3.5;
 
   scoreVal.textContent = '0';
   coinsVal.textContent = '0';
-  questionStreak.textContent = '0';
   questionBar.classList.add('hidden');
   dialogueBox.classList.add('hidden');
   playAnim(['HumanArmature|Man_Idle', 'Man_Idle']);
@@ -615,19 +573,13 @@ function startGame() {
   hud.classList.remove('hidden');
   playAnim(['HumanArmature|Man_Run', 'Man_Run']);
   showCallout(pickStaff(), 'start');
-  spawnWave();
 }
 
-function endGame(reasonStaff = null, reasonLine = null) {
+function endGame() {
   if (!isRunning) return;
   isRunning = false;
   playAnim(['HumanArmature|Man_Death', 'Man_Death'], true);
   if (navigator.vibrate) navigator.vibrate(140);
-
-  if (reasonStaff && reasonLine) {
-    showCallout(reasonStaff, 'gameover', reasonLine);
-  }
-
   const roundedScore = Math.floor(score);
   if (roundedScore > saveData.bestScore) {
     saveData.bestScore = roundedScore;
@@ -644,46 +596,45 @@ function endGame(reasonStaff = null, reasonLine = null) {
   gameoverScreen.classList.remove('hidden');
 }
 
-// --- Question Gate Spawner ---
+// --- Spawners (12th Question Walls) ---
 function spawnWave() {
-  waveCounter += 1;
-  const waveId = waveCounter;
+  const chosenLane = Math.floor(Math.random() * 3) - 1;
   const staff = pickStaff();
-  const qItem = pickQuestion();
-  const letters = ['A', 'B', 'C'];
+  const wallItem = BOARD_12_WALLS[Math.floor(Math.random() * BOARD_12_WALLS.length)];
+  const isSlideWall = wallItem.move === 'slide';
   const accentHex = '#' + staff.color.toString(16).padStart(6, '0');
+  const tex = makeWallTexture(wallItem, accentHex);
 
-  questionTag.textContent = qItem.exam;
-  questionText.textContent = qItem.q;
+  const obs = new THREE.Mesh(
+    new THREE.BoxGeometry(2.15, isSlideWall ? 1.35 : 1.55, 1.25),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.1 })
+  );
+  // Low wall -> JUMP over; high overhead wall -> SLIDE under
+  obs.position.set(chosenLane * LANE_WIDTH, isSlideWall ? 2.45 : 0.78, -74);
+  obs.castShadow = true;
+  obs.receiveShadow = true;
+  obs.userData = {
+    type: 'obstacle',
+    staff,
+    move: wallItem.move,
+    minY: isSlideWall ? 1.78 : 0,
+    maxY: isSlideWall ? 3.2 : 1.55,
+  };
+  scene.add(obs);
+  obstacles.push(obs);
+
+  questionText.textContent = `${wallItem.q}  (${wallItem.ans})`;
+  questionMove.textContent = wallItem.move.toUpperCase();
   questionBar.classList.remove('hidden');
 
-  [-1, 0, 1].forEach((laneIdx, i) => {
-    const tex = makeGateTexture(letters[i], qItem.options[i], accentHex);
-    const gate = new THREE.Mesh(
-      new THREE.BoxGeometry(2.35, 2.35, 0.45),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.1 })
-    );
-    gate.position.set(laneIdx * LANE_WIDTH, 1.25, -82);
-    gate.castShadow = true;
-    gate.receiveShadow = true;
-    gate.userData = {
-      waveId,
-      staff,
-      isCorrect: i === qItem.answer,
-      correctOption: qItem.options[qItem.answer],
-    };
-    scene.add(gate);
-    gates.push(gate);
-  });
-
-  const coinLane = (qItem.answer - 1) * LANE_WIDTH;
+  const coinLane = (chosenLane + 1) > 1 ? -1 : chosenLane + 1;
   for (let i = 0; i < 3; i++) {
     const coin = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, 0.16, 16),
       stdMat(0xfacc15, 0.22, 0.85)
     );
     coin.rotation.x = Math.PI / 2;
-    coin.position.set(coinLane, 1.1, -66 - i * 2.6);
+    coin.position.set(coinLane * LANE_WIDTH, 1.1, -69 - i * 2.6);
     coin.castShadow = true;
     scene.add(coin);
     coinMeshes.push(coin);
@@ -743,7 +694,6 @@ retryBtn.addEventListener('click', startGame);
 menuBtn?.addEventListener('click', () => {
   resetGame();
   renderStaffPicker();
-  syncExamPicker();
   gameoverScreen.classList.add('hidden');
   startScreen.classList.remove('hidden');
 });
@@ -766,9 +716,9 @@ function animate() {
   }
 
   if (isRunning) {
-    speed = Math.min(34, speed + dt * 0.25);
+    speed = Math.min(44, speed + dt * 0.45);
     roadTex.offset.y -= (speed * dt) / 10;
-    score += dt * speed * 0.45;
+    score += dt * speed * 0.6;
     scoreVal.textContent = Math.floor(score);
 
     player.position.x = THREE.MathUtils.lerp(player.position.x, targetX, dt * 14);
@@ -799,13 +749,13 @@ function animate() {
     calloutCooldown -= dt;
     if (calloutCooldown <= 0) {
       showCallout(pickStaff(), 'chase');
-      calloutCooldown = 7 + Math.random() * 4;
+      calloutCooldown = 6 + Math.random() * 4;
     }
 
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnWave();
-      spawnTimer = 4.2;
+      spawnTimer = Math.max(1.1, 1.9 - speed * 0.015);
     }
 
     sceneryTimer -= dt;
@@ -823,37 +773,24 @@ function animate() {
       }
     }
 
-    for (let i = gates.length - 1; i >= 0; i--) {
-      const g = gates[i];
-      g.position.z += speed * dt;
+    const playerBottom = player.position.y;
+    const playerTop = player.position.y + (slideTimer > 0 ? 1.45 : 3.0);
 
-      const hitZ = Math.abs(g.position.z - player.position.z) < 1.15;
-      const hitX = Math.abs(g.position.x - player.position.x) < 1.15;
-      const hitY = player.position.y < 2.2;
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i];
+      o.position.z += speed * dt;
+      const { minY, maxY } = o.userData;
+      const hitZ = Math.abs(o.position.z - player.position.z) < 1.15;
+      const hitX = Math.abs(o.position.x - player.position.x) < 1.15;
+      const hitY = playerTop > minY && playerBottom < maxY;
 
       if (hitZ && hitX && hitY) {
-        const { waveId, staff, isCorrect, correctOption } = g.userData;
-        clearWaveGates(waveId);
-
-        if (isCorrect) {
-          streak += 1;
-          score += 150 + streak * 25;
-          coins += 2;
-          scoreVal.textContent = Math.floor(score);
-          coinsVal.textContent = coins;
-          questionStreak.textContent = String(streak);
-          showCallout(staff, 'chase', `Correct! ${correctOption} (+${150 + streak * 25})`);
-        } else {
-          streak = 0;
-          questionStreak.textContent = '0';
-          endGame(staff, `Wrong lane! Answer was ${correctOption}.`);
-        }
+        endGame();
         break;
       }
-
-      if (g.position.z > 14) {
-        scene.remove(g);
-        gates.splice(i, 1);
+      if (o.position.z > 14) {
+        scene.remove(o);
+        obstacles.splice(i, 1);
       }
     }
 
