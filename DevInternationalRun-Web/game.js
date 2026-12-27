@@ -17,6 +17,11 @@ const finalScore = document.getElementById('final-score');
 const finalCoins = document.getElementById('final-coins');
 const finalBest = document.getElementById('final-best');
 
+const questionBar = document.getElementById('question-bar');
+const questionTag = document.getElementById('question-tag');
+const questionText = document.getElementById('question-text');
+const questionStreak = document.getElementById('question-streak');
+
 const dialogueBox = document.getElementById('dialogue-box');
 const dialogueFace = document.getElementById('dialogue-face');
 const dialogueName = document.getElementById('dialogue-name');
@@ -24,7 +29,13 @@ const dialogueText = document.getElementById('dialogue-text');
 
 // --- Save System (localStorage) ---
 const SAVE_KEY = 'dev_international_run_save_v1';
-let saveData = { version: 1, bestScore: 0, totalCoins: 0, selectedStaffId: 'all' };
+let saveData = {
+  version: 1,
+  bestScore: 0,
+  totalCoins: 0,
+  selectedStaffId: 'all',
+  selectedExam: 'all',
+};
 try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) saveData = { ...saveData, ...JSON.parse(raw) };
@@ -33,6 +44,43 @@ bestVal.textContent = saveData.bestScore;
 
 function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
+}
+
+// --- Exam Mode Selector ---
+const examButtons = Array.from(document.querySelectorAll('.exam-btn'));
+function syncExamPicker() {
+  examButtons.forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.exam === saveData.selectedExam);
+  });
+}
+examButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    saveData.selectedExam = btn.dataset.exam || 'all';
+    persistSave();
+    syncExamPicker();
+  });
+});
+syncExamPicker();
+
+// --- Question Bank (JEE / NEET / 12TH) ---
+const QUESTIONS = [
+  { exam: 'JEE', q: 'Derivative of ln(x) w.r.t. x?', options: ['1/x', 'x', 'e^x'], answer: 0 },
+  { exam: 'JEE', q: 'SI unit of electric flux?', options: ['Tesla', 'N·m²/C', 'Weber'], answer: 1 },
+  { exam: 'JEE', q: 'Value of sin²θ + cos²θ?', options: ['0', '2', '1'], answer: 2 },
+  { exam: 'NEET', q: 'Powerhouse of the cell?', options: ['Ribosome', 'Mitochondria', 'Golgi'], answer: 1 },
+  { exam: 'NEET', q: 'Universal blood donor group?', options: ['O negative', 'AB positive', 'A positive'], answer: 0 },
+  { exam: 'NEET', q: 'Site of photosynthesis?', options: ['Nucleus', 'Lysosome', 'Chloroplast'], answer: 2 },
+  { exam: '12TH', q: 'Integral of cos(x) dx?', options: ['sin(x) + C', '-sin(x) + C', 'tan(x) + C'], answer: 0 },
+  { exam: '12TH', q: 'pH of pure water at 25°C?', options: ['1', '7', '14'], answer: 1 },
+  { exam: '12TH', q: 'Unit of capacitance?', options: ['Henry', 'Ohm', 'Farad'], answer: 2 },
+];
+
+function pickQuestion() {
+  const pool = saveData.selectedExam === 'all'
+    ? QUESTIONS
+    : QUESTIONS.filter(item => item.exam === saveData.selectedExam);
+  const source = pool.length ? pool : QUESTIONS;
+  return source[Math.floor(Math.random() * source.length)];
 }
 
 // --- Dialogue Data ---
@@ -100,9 +148,9 @@ function renderStaffPicker() {
 renderStaffPicker();
 
 let dialogueTimer = 0;
-function showCallout(staff, eventKey = 'chase') {
+function showCallout(staff, eventKey = 'chase', customLine = null) {
   const pool = (dialogues[staff.id] && dialogues[staff.id][eventKey]) || [];
-  const line = pool.length ? pool[Math.floor(Math.random() * pool.length)] : `${staff.name}: Stop right there!`;
+  const line = customLine || (pool.length ? pool[Math.floor(Math.random() * pool.length)] : `${staff.name}: Stop right there!`);
   dialogueName.textContent = staff.name;
   dialogueText.textContent = line;
   dialogueFace.src = staff.face;
@@ -210,7 +258,7 @@ function makeRoadTexture() {
 
 const roadTex = makeRoadTexture();
 
-// Procedural Alpha-Cutout Leaf Cluster Texture (no extra image file needed)
+// Procedural Alpha-Cutout Leaf Cluster Texture
 function makeLeafClusterTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -263,6 +311,33 @@ const sharedLeafMat = new THREE.MeshStandardMaterial({
   metalness: 0.0,
 });
 
+// Gate Label Texture Builder
+function makeGateTexture(letter, optionText, bgHex) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, 512, 256);
+
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(14, 14, 484, 62);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 36px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`OPTION ${letter}`, 256, 46);
+
+  ctx.font = '800 44px sans-serif';
+  ctx.fillText(String(optionText).slice(0, 18), 256, 158);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // Lighting
 const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3b4d33, 0.9);
 scene.add(hemi);
@@ -296,7 +371,6 @@ ground.position.set(0, -0.3, -45);
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Road curbs
 [-5.35, 5.35].forEach(x => {
   const curb = new THREE.Mesh(
     new THREE.BoxGeometry(0.42, 0.42, TRACK_LEN),
@@ -307,7 +381,6 @@ scene.add(ground);
   scene.add(curb);
 });
 
-// Sidewalks + muted rural grass
 [-6.7, 6.7].forEach(x => {
   const walk = new THREE.Mesh(
     new THREE.BoxGeometry(2.3, 0.36, TRACK_LEN),
@@ -328,7 +401,6 @@ scene.add(ground);
   scene.add(grass);
 });
 
-// Muted campus dome
 const domeGroup = new THREE.Group();
 const domeBase = new THREE.Mesh(new THREE.BoxGeometry(24, 10, 12), stdMat(0xd6d3cd, 0.85, 0.05));
 domeBase.position.y = 5;
@@ -419,17 +491,17 @@ let targetX = 0;
 let yVel = 0;
 let isJumping = false;
 let slideTimer = 0;
-let speed = 22;
+let speed = 18;
 let score = 0;
 let coins = 0;
-let spawnTimer = 0;
-let trafficTimer = 1.4;
+let streak = 0;
+let spawnTimer = 0.6;
 let sceneryTimer = 0;
-let calloutCooldown = 5;
+let calloutCooldown = 6;
+let waveCounter = 0;
 
-const obstacles = [];
+const gates = [];
 const coinMeshes = [];
-const trafficCars = [];
 const sceneryProps = [];
 
 // --- Scenery Builders ---
@@ -448,11 +520,7 @@ function createTree() {
   const angles = [0, Math.PI * 0.33, Math.PI * 0.66];
   angles.forEach((rotY, idx) => {
     const card = new THREE.Mesh(cardGeo, sharedLeafMat);
-    card.position.set(
-      (idx - 1) * 0.25,
-      3.55 + (idx === 1 ? 0.35 : 0),
-      0
-    );
+    card.position.set((idx - 1) * 0.25, 3.55 + (idx === 1 ? 0.35 : 0), 0);
     card.rotation.y = rotY + (Math.random() - 0.5) * 0.3;
     card.castShadow = true;
     tree.add(card);
@@ -500,73 +568,20 @@ for (let z = -6; z >= -94; z -= 14) {
   });
 }
 
-// --- Traffic Car Builder (with headlights, taillights & wheels) ---
-const CAR_COLORS = [0xdc2626, 0x2563eb, 0xea580c, 0x059669, 0xd97706, 0x7c3aed];
-
-function spawnTrafficCar(blockedLane = null) {
-  const candidates = [-1, 0, 1].filter(l => l !== blockedLane);
-  const carLane = candidates[Math.floor(Math.random() * candidates.length)];
-  const oncoming = Math.random() < 0.6;
-  const color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
-
-  const car = new THREE.Group();
-
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.72, 4.1), stdMat(color, 0.28, 0.5));
-  chassis.position.y = 0.66;
-  chassis.castShadow = true;
-  chassis.receiveShadow = true;
-
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.66, 2.05), stdMat(0x1e293b, 0.18, 0.8));
-  cabin.position.set(0, 1.32, oncoming ? 0.18 : -0.18);
-  cabin.castShadow = true;
-
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef9c3, emissiveIntensity: 2.0 });
-  const tailMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.6 });
-
-  const frontZ = oncoming ? 2.07 : -2.07;
-  const backZ = oncoming ? -2.07 : 2.07;
-  [-0.68, 0.68].forEach(lx => {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.08), headMat);
-    hl.position.set(lx, 0.68, frontZ);
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.08), tailMat);
-    tl.position.set(lx, 0.68, backZ);
-    car.add(hl, tl);
-  });
-
-  const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.3, 14);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const wheelMat = stdMat(0x111827, 0.85, 0.15);
-  const wheels = [];
-  [[-1.0, 0.38, 1.28], [1.0, 0.38, 1.28], [-1.0, 0.38, -1.28], [1.0, 0.38, -1.28]].forEach(([wx, wy, wz]) => {
-    const w = new THREE.Mesh(wheelGeo, wheelMat);
-    w.position.set(wx, wy, wz);
-    w.castShadow = true;
-    car.add(w);
-    wheels.push(w);
-  });
-
-  car.add(chassis, cabin);
-  car.position.set(carLane * LANE_WIDTH, 0, -88);
-  car.userData = {
-    oncoming,
-    relSpeed: oncoming ? speed * 0.45 + 10 : -speed * 0.25,
-    wheels,
-    blocksPlayer: true,
-    halfLength: 2.15,
-    halfWidth: 1.05,
-    height: 1.55,
-  };
-  scene.add(car);
-  trafficCars.push(car);
+function clearWaveGates(waveId) {
+  for (let i = gates.length - 1; i >= 0; i--) {
+    if (gates[i].userData.waveId === waveId) {
+      scene.remove(gates[i]);
+      gates.splice(i, 1);
+    }
+  }
 }
 
 function resetGame() {
-  obstacles.forEach(o => scene.remove(o));
+  gates.forEach(g => scene.remove(g));
   coinMeshes.forEach(c => scene.remove(c));
-  trafficCars.forEach(t => scene.remove(t));
-  obstacles.length = 0;
+  gates.length = 0;
   coinMeshes.length = 0;
-  trafficCars.length = 0;
 
   lane = 0;
   targetX = 0;
@@ -575,16 +590,19 @@ function resetGame() {
   yVel = 0;
   isJumping = false;
   slideTimer = 0;
-  speed = 22;
+  speed = 18;
   score = 0;
   coins = 0;
-  spawnTimer = 0.7;
-  trafficTimer = 1.3;
+  streak = 0;
+  waveCounter = 0;
+  spawnTimer = 0.6;
   sceneryTimer = 0;
-  calloutCooldown = 3.5;
+  calloutCooldown = 5.5;
 
   scoreVal.textContent = '0';
   coinsVal.textContent = '0';
+  questionStreak.textContent = '0';
+  questionBar.classList.add('hidden');
   dialogueBox.classList.add('hidden');
   playAnim(['HumanArmature|Man_Idle', 'Man_Idle']);
 }
@@ -597,13 +615,19 @@ function startGame() {
   hud.classList.remove('hidden');
   playAnim(['HumanArmature|Man_Run', 'Man_Run']);
   showCallout(pickStaff(), 'start');
+  spawnWave();
 }
 
-function endGame() {
+function endGame(reasonStaff = null, reasonLine = null) {
   if (!isRunning) return;
   isRunning = false;
   playAnim(['HumanArmature|Man_Death', 'Man_Death'], true);
   if (navigator.vibrate) navigator.vibrate(140);
+
+  if (reasonStaff && reasonLine) {
+    showCallout(reasonStaff, 'gameover', reasonLine);
+  }
+
   const roundedScore = Math.floor(score);
   if (roundedScore > saveData.bestScore) {
     saveData.bestScore = roundedScore;
@@ -620,37 +644,49 @@ function endGame() {
   gameoverScreen.classList.remove('hidden');
 }
 
-// --- Spawners ---
+// --- Question Gate Spawner ---
 function spawnWave() {
-  const chosenLane = Math.floor(Math.random() * 3) - 1;
+  waveCounter += 1;
+  const waveId = waveCounter;
   const staff = pickStaff();
+  const qItem = pickQuestion();
+  const letters = ['A', 'B', 'C'];
+  const accentHex = '#' + staff.color.toString(16).padStart(6, '0');
 
-  const obs = new THREE.Mesh(
-    new THREE.BoxGeometry(1.9, 1.85, 1.4),
-    stdMat(staff.color, 0.45, 0.2)
-  );
-  obs.position.set(chosenLane * LANE_WIDTH, 0.925, -74);
-  obs.castShadow = true;
-  obs.receiveShadow = true;
-  obs.userData = { type: 'obstacle', staff };
-  scene.add(obs);
-  obstacles.push(obs);
+  questionTag.textContent = qItem.exam;
+  questionText.textContent = qItem.q;
+  questionBar.classList.remove('hidden');
 
-  const coinLane = (chosenLane + 1) > 1 ? -1 : chosenLane + 1;
+  [-1, 0, 1].forEach((laneIdx, i) => {
+    const tex = makeGateTexture(letters[i], qItem.options[i], accentHex);
+    const gate = new THREE.Mesh(
+      new THREE.BoxGeometry(2.35, 2.35, 0.45),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.1 })
+    );
+    gate.position.set(laneIdx * LANE_WIDTH, 1.25, -82);
+    gate.castShadow = true;
+    gate.receiveShadow = true;
+    gate.userData = {
+      waveId,
+      staff,
+      isCorrect: i === qItem.answer,
+      correctOption: qItem.options[qItem.answer],
+    };
+    scene.add(gate);
+    gates.push(gate);
+  });
+
+  const coinLane = (qItem.answer - 1) * LANE_WIDTH;
   for (let i = 0; i < 3; i++) {
     const coin = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, 0.16, 16),
       stdMat(0xfacc15, 0.22, 0.85)
     );
     coin.rotation.x = Math.PI / 2;
-    coin.position.set(coinLane * LANE_WIDTH, 1.1, -69 - i * 2.6);
+    coin.position.set(coinLane, 1.1, -66 - i * 2.6);
     coin.castShadow = true;
     scene.add(coin);
     coinMeshes.push(coin);
-  }
-
-  if (Math.random() < 0.65) {
-    spawnTrafficCar(chosenLane);
   }
 }
 
@@ -707,6 +743,7 @@ retryBtn.addEventListener('click', startGame);
 menuBtn?.addEventListener('click', () => {
   resetGame();
   renderStaffPicker();
+  syncExamPicker();
   gameoverScreen.classList.add('hidden');
   startScreen.classList.remove('hidden');
 });
@@ -729,9 +766,9 @@ function animate() {
   }
 
   if (isRunning) {
-    speed = Math.min(44, speed + dt * 0.45);
+    speed = Math.min(34, speed + dt * 0.25);
     roadTex.offset.y -= (speed * dt) / 10;
-    score += dt * speed * 0.6;
+    score += dt * speed * 0.45;
     scoreVal.textContent = Math.floor(score);
 
     player.position.x = THREE.MathUtils.lerp(player.position.x, targetX, dt * 14);
@@ -762,19 +799,13 @@ function animate() {
     calloutCooldown -= dt;
     if (calloutCooldown <= 0) {
       showCallout(pickStaff(), 'chase');
-      calloutCooldown = 6 + Math.random() * 4;
+      calloutCooldown = 7 + Math.random() * 4;
     }
 
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnWave();
-      spawnTimer = Math.max(0.8, 1.6 - speed * 0.015);
-    }
-
-    trafficTimer -= dt;
-    if (trafficTimer <= 0) {
-      spawnTrafficCar(lane);
-      trafficTimer = 1.7 + Math.random() * 1.4;
+      spawnTimer = 4.2;
     }
 
     sceneryTimer -= dt;
@@ -792,45 +823,37 @@ function animate() {
       }
     }
 
-    const playerHalfH = slideTimer > 0 ? 0.85 : 1.55;
-    for (let i = trafficCars.length - 1; i >= 0; i--) {
-      const t = trafficCars[i];
-      const carSpeed = speed + t.userData.relSpeed;
-      t.position.z += carSpeed * dt;
-      if (t.userData.wheels) {
-        t.userData.wheels.forEach(w => { w.rotation.x -= carSpeed * dt * 2.4; });
-      }
+    for (let i = gates.length - 1; i >= 0; i--) {
+      const g = gates[i];
+      g.position.z += speed * dt;
 
-      if (t.userData.blocksPlayer) {
-        const dz = Math.abs(t.position.z - player.position.z);
-        const dx = Math.abs(t.position.x - player.position.x);
-        const hitZ = dz < (t.userData.halfLength + 0.55);
-        const hitX = dx < (t.userData.halfWidth + 0.45);
-        const hitY = player.position.y < t.userData.height && (player.position.y + playerHalfH) > 0.1;
-        if (hitZ && hitX && hitY) {
-          endGame();
-          break;
+      const hitZ = Math.abs(g.position.z - player.position.z) < 1.15;
+      const hitX = Math.abs(g.position.x - player.position.x) < 1.15;
+      const hitY = player.position.y < 2.2;
+
+      if (hitZ && hitX && hitY) {
+        const { waveId, staff, isCorrect, correctOption } = g.userData;
+        clearWaveGates(waveId);
+
+        if (isCorrect) {
+          streak += 1;
+          score += 150 + streak * 25;
+          coins += 2;
+          scoreVal.textContent = Math.floor(score);
+          coinsVal.textContent = coins;
+          questionStreak.textContent = String(streak);
+          showCallout(staff, 'chase', `Correct! ${correctOption} (+${150 + streak * 25})`);
+        } else {
+          streak = 0;
+          questionStreak.textContent = '0';
+          endGame(staff, `Wrong lane! Answer was ${correctOption}.`);
         }
-      }
-
-      if (t.position.z > 22 || t.position.z < -120) {
-        scene.remove(t);
-        trafficCars.splice(i, 1);
-      }
-    }
-
-    for (let i = obstacles.length - 1; i >= 0; i--) {
-      const o = obstacles[i];
-      o.position.z += speed * dt;
-      if (Math.abs(o.position.z - player.position.z) < 1.15 &&
-          Math.abs(o.position.x - player.position.x) < 1.15 &&
-          player.position.y < 1.55) {
-        endGame();
         break;
       }
-      if (o.position.z > 14) {
-        scene.remove(o);
-        obstacles.splice(i, 1);
+
+      if (g.position.z > 14) {
+        scene.remove(g);
+        gates.splice(i, 1);
       }
     }
 
