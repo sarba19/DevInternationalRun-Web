@@ -1,96 +1,367 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Dev International Run</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <div id="game-container">
-    <canvas id="game-canvas"></canvas>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
 
-    <!-- HUD -->
-    <div id="hud" class="hidden">
-      <div class="hud-top">
-        <div class="stat-pill">
-          <span class="label">SCORE</span>
-          <span id="score-val">0</span>
-        </div>
-        <div class="stat-pill coins">
-          <span class="label">COINS</span>
-          <span id="coins-val">0</span>
-        </div>
-        <div class="stat-pill best">
-          <span class="label">BEST</span>
-          <span id="best-val">0</span>
-        </div>
-      </div>
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #141824;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: #fff;
+}
 
-      <!-- 12th Question Wall Banner -->
-      <div id="question-bar" class="hidden">
-        <span class="q-tag">12TH</span>
-        <span id="question-text"></span>
-        <span id="question-move" class="q-move">JUMP</span>
-      </div>
+#game-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
 
-      <!-- Odia / Hinglish Text-Only Callout Banner -->
-      <div id="dialogue-box" class="hidden">
-        <img id="dialogue-face" src="" alt="" />
-        <div class="dialogue-content">
-          <div id="dialogue-name">CHETAK</div>
-          <div id="dialogue-text"></div>
-        </div>
-      </div>
-    </div>
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 
-    <!-- Start / Title Screen -->
-    <div id="start-screen" class="overlay">
-      <div class="title-card">
-        <div class="badge">CAMPUS EDITION</div>
-        <h1>DEV INTERNATIONAL<span>RUN</span></h1>
-        <p class="subtitle">Bunk the period. Dodge the staff. Reach the dome.</p>
-        <div id="staff-picker" class="staff-picker">
-          <div class="staff-title">Choose Teacher</div>
-          <div id="staff-grid" class="staff-grid"></div>
-        </div>
-        <button id="play-btn" class="primary-btn">PLAY</button>
-        <div class="controls-hint">Swipe or Arrow Keys / Space / S to jump &amp; slide</div>
-      </div>
-    </div>
+.hidden {
+  display: none !important;
+}
 
-    <!-- Game Over Screen -->
-    <div id="gameover-screen" class="overlay hidden">
-      <div class="title-card">
-        <div class="badge danger">CAUGHT!</div>
-        <h2>DETENTION</h2>
-        <div class="summary-grid">
-          <div class="summary-item">
-            <span class="label">SCORE</span>
-            <span id="final-score">0</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">COINS</span>
-            <span id="final-coins">0</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">BEST</span>
-            <span id="final-best">0</span>
-          </div>
-        </div>
-        <button id="retry-btn" class="primary-btn">RUN AGAIN</button>
-        <button id="menu-btn" type="button" class="secondary-btn">CHANGE TEACHER</button>
-      </div>
-    </div>
-  </div>
+/* HUD */
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  gap: 10px;
+}
 
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-      }
-    }
-  </script>
-  <script type="module" src="game.js"></script>
-</body>
-</html>
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stat-pill {
+  background: rgba(18, 22, 36, 0.78);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px);
+  border-radius: 14px;
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  min-width: 82px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+
+.stat-pill .label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #9bb1ff;
+}
+
+.stat-pill.coins .label { color: #ffd166; }
+.stat-pill.best .label { color: #7ef9c8; }
+
+.stat-pill span:last-child {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+/* 12th Question Banner */
+#question-bar {
+  align-self: center;
+  width: min(96%, 620px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid #facc15;
+  border-radius: 14px;
+  padding: 9px 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+.q-tag {
+  background: #facc15;
+  color: #141824;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+#question-text {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.q-move {
+  background: #38bdf8;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+/* Dialogue Callout */
+#dialogue-box {
+  align-self: center;
+  width: min(92%, 440px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(18, 22, 36, 0.9);
+  border: 3px solid #ffd166;
+  border-radius: 18px;
+  padding: 10px 14px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  margin-bottom: 12px;
+}
+
+#dialogue-face {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #fff;
+  background: #2b3554;
+  flex-shrink: 0;
+}
+
+#dialogue-name {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffd166;
+  text-transform: uppercase;
+}
+
+#dialogue-text {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  margin-top: 2px;
+}
+
+/* Overlays */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, rgba(14, 18, 30, 0.45), rgba(14, 18, 30, 0.85));
+  padding: 20px;
+}
+
+.title-card {
+  width: min(94%, 420px);
+  background: rgba(20, 26, 44, 0.92);
+  border: 3px solid #fff;
+  border-radius: 24px;
+  padding: 28px 22px;
+  text-align: center;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #3b82f6;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  margin-bottom: 10px;
+}
+
+.badge.danger {
+  background: #ef4444;
+}
+
+h1 {
+  font-size: 30px;
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+h1 span {
+  display: block;
+  color: #ffd166;
+  font-size: 38px;
+  text-shadow: 0 4px 0 #8c5a00;
+}
+
+h2 {
+  font-size: 34px;
+  font-weight: 900;
+  color: #ff6b6b;
+  margin-bottom: 16px;
+}
+
+.subtitle {
+  margin-top: 8px;
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.primary-btn {
+  width: 100%;
+  padding: 15px 20px;
+  border: 3px solid #141824;
+  border-radius: 16px;
+  background: #ffd166;
+  color: #141824;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 6px 0 #b88200;
+  transition: transform 0.08s ease;
+}
+
+.primary-btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #b88200;
+}
+
+.secondary-btn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.8);
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.secondary-btn:hover {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.controls-hint {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.summary-item {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.summary-item .label {
+  font-size: 10px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.summary-item span:last-child {
+  font-size: 22px;
+  font-weight: 900;
+  margin-top: 2px;
+}
+
+/* Teacher Picker Dashboard */
+.staff-picker {
+  margin: 12px 0 16px;
+  text-align: left;
+}
+
+.staff-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
+  margin-bottom: 8px;
+}
+
+.staff-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.staff-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.staff-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.staff-card.active {
+  border-color: #facc15;
+  background: rgba(30, 41, 59, 0.95);
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
+}
+
+.staff-card img {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.staff-all-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(250, 204, 21, 0.18);
+  color: #facc15;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
