@@ -27,6 +27,13 @@
         </div>
       </div>
 
+      <!-- Exam Question Bar -->
+      <div id="question-bar" class="hidden">
+        <span id="question-tag" class="q-tag">JEE</span>
+        <span id="question-text">Loading question...</span>
+        <span id="question-streak" class="q-streak">0</span>
+      </div>
+
       <!-- Odia / Hinglish Text-Only Callout Banner -->
       <div id="dialogue-box" class="hidden">
         <img id="dialogue-face" src="" alt="" />
@@ -42,13 +49,21 @@
       <div class="title-card">
         <div class="badge">CAMPUS EDITION</div>
         <h1>DEV INTERNATIONAL<span>RUN</span></h1>
-        <p class="subtitle">Bunk the period. Dodge the staff. Reach the dome.</p>
+        <p class="subtitle">Pick the right answer lane. Dodge detention.</p>
+
+        <div id="exam-picker" class="exam-picker">
+          <button type="button" class="exam-btn active" data-exam="all">All</button>
+          <button type="button" class="exam-btn" data-exam="JEE">JEE</button>
+          <button type="button" class="exam-btn" data-exam="NEET">NEET</button>
+          <button type="button" class="exam-btn" data-exam="12TH">12TH</button>
+        </div>
+
         <div id="staff-picker" class="staff-picker">
           <div class="staff-title">Choose Teacher</div>
           <div id="staff-grid" class="staff-grid"></div>
         </div>
         <button id="play-btn" class="primary-btn">PLAY</button>
-        <div class="controls-hint">Swipe or Arrow Keys / Space / S to jump &amp; slide</div>
+        <div class="controls-hint">Swipe or Arrow Keys / Space / S to switch lanes, jump &amp; slide</div>
       </div>
     </div>
 
