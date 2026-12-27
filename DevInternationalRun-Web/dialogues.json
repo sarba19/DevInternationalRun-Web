@@ -1,47 +1,72 @@
 {
-  "chetak": {
-    "start": [
-      "Chetak: Physics class chhadiki kuade jaauchha?!"
-    ],
-    "chase": [
-      "Chetak: Vector direction bhul gela ki!",
-      "Chetak: Gravity tate dhariba!"
-    ]
-  },
   "kata": {
     "start": [
-      "Kata: Whistle baji gala, line re thaa!"
+      "Tum sala khali gap raha hai!",
+      "Whistle baji gala, line re thaa!"
     ],
     "chase": [
-      "Kata: Ground re 10 round daund!",
-      "Kata: Speed kam gela ki?"
+      "Tum sala khali gap raha hai!",
+      "Double time doud, bunk karibu?",
+      "PE period re kaha lukauchu?"
+    ],
+    "gameover": [
+      "Tum sala khali gap raha hai! Detention register re lekha."
     ]
   },
-  "bagha": {
+  "john": {
     "start": [
-      "Bagha: Derivation khatam na kariki palauchha!"
+      "Raat mein ayo doubt solve kar dunga.",
+      "Class chhod ke kahan bhaag raha hai?"
     ],
     "chase": [
-      "Bagha: Formula mane rakh, ruk!",
-      "Bagha: Bagha hath ru bachibuni!"
+      "Raat mein ayo doubt solve kar dunga!",
+      "Ruk ja, tera physics doubt abhi clear karta hoon.",
+      "Derivation skip karke kidhar ja raha hai?"
+    ],
+    "gameover": [
+      "Raat mein ayo doubt solve kar dunga — par pehle staff room chal."
     ]
   },
   "bomber": {
     "start": [
-      "Bomber: Hostel gate band, kuade jaauchha?!"
+      "Kone mein ayo.",
+      "Gate lock kar diya, ab kahan jayega?"
     ],
     "chase": [
-      "Bomber: Warden ku dekhi palauchu?",
-      "Bomber: Aaji fine lagiba!"
+      "Kone mein ayo!",
+      "Idhar aa, warden check chal raha hai.",
+      "ID card kouthi? Corridor re ruk!"
+    ],
+    "gameover": [
+      "Kone mein ayo. Aaj tera final check hai."
     ]
   },
   "doremon_bata": {
     "start": [
-      "Doremon / Bata: Chemistry lab chhadi kuade?!"
+      "Ee pila chida ho!",
+      "Lab table chhadi kuade jaichu?"
     ],
     "chase": [
-      "Doremon / Bata: Reaction bhul gela!",
-      "Doremon / Bata: Attendance zero karidebi!"
+      "Ee pila chida ho!",
+      "Chalk dust re bharidebi, ruk!",
+      "Beaker bhangiki palaijibu?"
+    ],
+    "gameover": [
+      "Ee pila chida ho! Dhora padigalu na."
+    ]
+  },
+  "bagha": {
+    "start": [
+      "Bagha akhi ru kehi banchi paribeni.",
+      "Velocity check karuchi, doudile chalibani."
+    ],
+    "chase": [
+      "Bagha akhi ru kehi banchi paribeni!",
+      "Frame ru bahar jaibuni, dhari nebi.",
+      "Friction kam karibi, break lagaa!"
+    ],
+    "gameover": [
+      "Bagha akhi ru kehi banchi paribeni."
     ]
   }
 }
