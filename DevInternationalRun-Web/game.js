@@ -128,6 +128,17 @@ ground.position.set(0, -0.3, -45);
 ground.receiveShadow = true;
 scene.add(ground);
 
+// Road curbs
+[-5.35, 5.35].forEach(x => {
+  const curb = new THREE.Mesh(
+    new THREE.BoxGeometry(0.35, 0.35, TRACK_LEN),
+    toonMat(0xcbd5e1)
+  );
+  curb.position.set(x, -0.08, -45);
+  curb.receiveShadow = true;
+  scene.add(curb);
+});
+
 [-LANE_WIDTH / 2, LANE_WIDTH / 2].forEach(x => {
   const stripe = new THREE.Mesh(
     new THREE.BoxGeometry(0.14, 0.05, TRACK_LEN),
@@ -137,15 +148,34 @@ scene.add(ground);
   scene.add(stripe);
 });
 
-[-8.5, 8.5].forEach(x => {
+[-8.8, 8.8].forEach(x => {
   const grass = new THREE.Mesh(
-    new THREE.BoxGeometry(6.5, 0.4, TRACK_LEN),
+    new THREE.BoxGeometry(7.2, 0.4, TRACK_LEN),
     toonMat(0x22c55e)
   );
   grass.position.set(x, -0.25, -45);
   grass.receiveShadow = true;
   scene.add(grass);
 });
+
+// Clouds for sky depth
+const clouds = [];
+for (let i = 0; i < 8; i++) {
+  const cloud = new THREE.Group();
+  const p1 = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 8), toonMat(0xffffff));
+  const p2 = new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 8), toonMat(0xf8fafc));
+  p2.position.set(1.8, -0.3, 0);
+  const p3 = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), toonMat(0xf8fafc));
+  p3.position.set(-1.7, -0.4, 0);
+  cloud.add(p1, p2, p3);
+  cloud.position.set(
+    (Math.random() - 0.5) * 55,
+    13 + Math.random() * 6,
+    -20 - i * 16
+  );
+  scene.add(cloud);
+  clouds.push(cloud);
+}
 
 const domeGroup = new THREE.Group();
 const domeBase = new THREE.Mesh(new THREE.BoxGeometry(22, 10, 12), toonMat(0xf8fafc));
@@ -236,15 +266,110 @@ let speed = 22;
 let score = 0;
 let coins = 0;
 let spawnTimer = 0;
+let trafficTimer = 1.2;
+let sceneryTimer = 0;
 let calloutCooldown = 5;
+
 const obstacles = [];
 const coinMeshes = [];
+const trafficCars = [];
+const sceneryProps = [];
+
+// --- Scenery Builders ---
+function createTree() {
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 2.0, 8), toonMat(0x7c4a2d));
+  trunk.position.y = 1.0;
+  trunk.castShadow = true;
+  const crown = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.4, 8), toonMat(0x16a34a));
+  crown.position.y = 3.2;
+  crown.castShadow = true;
+  addOutline(crown, 1.05);
+  tree.add(trunk, crown);
+  return tree;
+}
+
+function createLampPost(side) {
+  const post = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 5.2, 8), toonMat(0x475569));
+  pole.position.y = 2.6;
+  pole.castShadow = true;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 0.14), toonMat(0x64748b));
+  arm.position.set(side * -0.65, 5.15, 0);
+  const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.25), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+  bulb.position.set(side * -1.15, 5.05, 0);
+  post.add(pole, arm, bulb);
+  return post;
+}
+
+function spawnSceneryRow() {
+  [-1, 1].forEach(side => {
+    const useLamp = Math.random() < 0.35;
+    const prop = useLamp ? createLampPost(side) : createTree();
+    const xPos = useLamp ? side * 6.3 : side * (8.4 + Math.random() * 2.5);
+    prop.position.set(xPos, 0, -92);
+    scene.add(prop);
+    sceneryProps.push(prop);
+  });
+}
+
+// Seed initial scenery so the road isn't bare on frame 1
+for (let z = -6; z >= -92; z -= 14) {
+  [-1, 1].forEach(side => {
+    const prop = Math.abs(z) % 28 === 6 ? createLampPost(side) : createTree();
+    prop.position.set(side * (prop.children.length === 3 ? 6.3 : 9.0), 0, z);
+    scene.add(prop);
+    sceneryProps.push(prop);
+  });
+}
+
+// --- Traffic Car Builder ---
+const CAR_COLORS = [0xef4444, 0x3b82f6, 0xf97316, 0x10b981, 0xeab308, 0xa855f7];
+
+function spawnTrafficCar(blockedLane = null) {
+  const candidates = [-1, 0, 1].filter(l => l !== blockedLane);
+  const carLane = candidates[Math.floor(Math.random() * candidates.length)];
+  const oncoming = Math.random() < 0.55; // true = coming toward player, false = moving away
+  const color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+
+  const car = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.95, 1.05, 3.8), toonMat(color));
+  body.position.y = 0.75;
+  body.castShadow = true;
+  addOutline(body, 1.04);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.75, 2.0), toonMat(0xe2e8f0));
+  cabin.position.set(0, 1.55, oncoming ? 0.2 : -0.2);
+  cabin.castShadow = true;
+  addOutline(cabin, 1.04);
+
+  const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 10);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const wheelMat = toonMat(0x1e293b);
+  [[-0.98, 0.38, 1.2], [0.98, 0.38, 1.2], [-0.98, 0.38, -1.2], [0.98, 0.38, -1.2]].forEach(([wx, wy, wz]) => {
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.position.set(wx, wy, wz);
+    car.add(w);
+  });
+
+  car.add(body, cabin);
+  car.position.set(carLane * LANE_WIDTH, 0, -86);
+  car.userData = {
+    oncoming,
+    relSpeed: oncoming ? speed * 0.45 + 10 : -speed * 0.25,
+    blocksPlayer: false, // set to true if you want traffic cars to cause crashes
+  };
+  scene.add(car);
+  trafficCars.push(car);
+}
 
 function resetGame() {
   obstacles.forEach(o => scene.remove(o));
   coinMeshes.forEach(c => scene.remove(c));
+  trafficCars.forEach(t => scene.remove(t));
   obstacles.length = 0;
   coinMeshes.length = 0;
+  trafficCars.length = 0;
 
   lane = 0;
   targetX = 0;
@@ -257,6 +382,8 @@ function resetGame() {
   score = 0;
   coins = 0;
   spawnTimer = 0.6;
+  trafficTimer = 1.0;
+  sceneryTimer = 0;
   calloutCooldown = 3.5;
 
   scoreVal.textContent = '0';
@@ -323,6 +450,10 @@ function spawnWave() {
     scene.add(coin);
     coinMeshes.push(coin);
   }
+
+  if (Math.random() < 0.7) {
+    spawnTrafficCar(chosenLane);
+  }
 }
 
 // --- Controls (Keyboard + Touch Swipe) ---
@@ -388,6 +519,12 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (mixer) mixer.update(dt);
 
+  // Drift clouds even on start screen
+  clouds.forEach(cl => {
+    cl.position.x += dt * 1.4;
+    if (cl.position.x > 30) cl.position.x = -30;
+  });
+
   if (isRunning) {
     speed = Math.min(44, speed + dt * 0.45);
     score += dt * speed * 0.6;
@@ -427,7 +564,46 @@ function animate() {
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnWave();
-      spawnTimer = Math.max(0.65, 1.45 - speed * 0.018);
+      spawnTimer = Math.max(0.75, 1.55 - speed * 0.016);
+    }
+
+    trafficTimer -= dt;
+    if (trafficTimer <= 0) {
+      spawnTrafficCar(lane);
+      trafficTimer = 1.6 + Math.random() * 1.4;
+    }
+
+    sceneryTimer -= dt;
+    if (sceneryTimer <= 0) {
+      spawnSceneryRow();
+      sceneryTimer = 0.55;
+    }
+
+    // Move scenery props
+    for (let i = sceneryProps.length - 1; i >= 0; i--) {
+      const p = sceneryProps[i];
+      p.position.z += speed * dt;
+      if (p.position.z > 18) {
+        scene.remove(p);
+        sceneryProps.splice(i, 1);
+      }
+    }
+
+    // Move traffic cars
+    for (let i = trafficCars.length - 1; i >= 0; i--) {
+      const t = trafficCars[i];
+      t.position.z += (speed + t.userData.relSpeed) * dt;
+      if (t.userData.blocksPlayer &&
+          Math.abs(t.position.z - player.position.z) < 2.1 &&
+          Math.abs(t.position.x - player.position.x) < 1.3 &&
+          player.position.y < 1.5) {
+        endGame();
+        break;
+      }
+      if (t.position.z > 20 || t.position.z < -115) {
+        scene.remove(t);
+        trafficCars.splice(i, 1);
+      }
     }
 
     for (let i = obstacles.length - 1; i >= 0; i--) {
