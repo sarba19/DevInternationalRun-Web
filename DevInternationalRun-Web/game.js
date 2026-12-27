@@ -8,6 +8,7 @@ const startScreen = document.getElementById('start-screen');
 const gameoverScreen = document.getElementById('gameover-screen');
 const playBtn = document.getElementById('play-btn');
 const retryBtn = document.getElementById('retry-btn');
+const menuBtn = document.getElementById('menu-btn');
 
 const scoreVal = document.getElementById('score-val');
 const coinsVal = document.getElementById('coins-val');
@@ -237,7 +238,6 @@ function makeLeafClusterTexture() {
     ctx.fill();
   });
 
-  // Small leaf speckles for silhouette breakup
   for (let i = 0; i < 140; i++) {
     const angle = Math.random() * Math.PI * 2;
     const dist = Math.random() * 92;
@@ -328,7 +328,7 @@ scene.add(ground);
   scene.add(grass);
 });
 
-// Muted campus dome (less toy-like than raw glossy blue)
+// Muted campus dome
 const domeGroup = new THREE.Group();
 const domeBase = new THREE.Mesh(new THREE.BoxGeometry(24, 10, 12), stdMat(0xd6d3cd, 0.85, 0.05));
 domeBase.position.y = 5;
@@ -703,6 +703,13 @@ canvas.addEventListener('touchend', e => {
 
 playBtn.addEventListener('click', startGame);
 retryBtn.addEventListener('click', startGame);
+
+menuBtn?.addEventListener('click', () => {
+  resetGame();
+  renderStaffPicker();
+  gameoverScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+});
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
