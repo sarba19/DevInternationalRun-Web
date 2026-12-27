@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'https://esm.sh/three/examples/jsm/loaders/GLTFLoader.js?external=three';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
 
 // --- DOM Elements ---
 const canvas = document.getElementById('game-canvas');
