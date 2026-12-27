@@ -67,9 +67,9 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ec5ff);
 scene.fog = new THREE.Fog(0x8ec5ff, 35, 115);
 
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 200);
-camera.position.set(0, 4.5, 13.5);
-camera.lookAt(0, 2.0, -8);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 200);
+camera.position.set(0, 3.8, 10.5);
+camera.lookAt(0, 1.8, -10);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -196,7 +196,7 @@ loader.load(
     const size = new THREE.Vector3();
     box.getSize(size);
     if (size.y > 0) {
-      model.scale.setScalar(2.2 / size.y);
+      model.scale.setScalar(3.2 / size.y);
       box.setFromObject(model);
       model.position.y -= box.min.y;
     }
