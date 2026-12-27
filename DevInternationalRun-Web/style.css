@@ -41,6 +41,7 @@ html, body {
   flex-direction: column;
   justify-content: space-between;
   padding: 16px;
+  gap: 10px;
 }
 
 .hud-top {
@@ -75,6 +76,55 @@ html, body {
   font-size: 20px;
   font-weight: 900;
   line-height: 1.1;
+}
+
+/* Question Bar */
+#question-bar {
+  align-self: center;
+  width: min(96%, 640px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid #38bdf8;
+  border-radius: 16px;
+  padding: 10px 14px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+}
+
+.q-tag {
+  background: #0284c7;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 4px 8px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+#question-text {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #f8fafc;
+}
+
+.q-streak {
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  color: #facc15;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 4px 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.q-streak::before {
+  content: 'x';
+  opacity: 0.8;
 }
 
 /* Dialogue Callout */
@@ -182,21 +232,30 @@ h2 {
   font-weight: 600;
 }
 
-.roster-strip {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+/* Exam Mode Picker */
+.exam-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  margin: 18px 0;
+  margin: 14px 0 8px;
 }
 
-.roster-chip {
+.exam-btn {
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
   font-size: 11px;
   font-weight: 800;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.exam-btn.active {
+  border-color: #38bdf8;
+  background: rgba(2, 132, 199, 0.28);
+  color: #fff;
 }
 
 .primary-btn {
@@ -273,7 +332,7 @@ h2 {
 
 /* Teacher Picker Dashboard */
 .staff-picker {
-  margin: 12px 0 16px;
+  margin: 10px 0 16px;
   text-align: left;
 }
 
