@@ -23,7 +23,7 @@ const dialogueText = document.getElementById('dialogue-text');
 
 // --- Save System (localStorage) ---
 const SAVE_KEY = 'dev_international_run_save_v1';
-let saveData = { version: 1, bestScore: 0, totalCoins: 0 };
+let saveData = { version: 1, bestScore: 0, totalCoins: 0, selectedStaffId: 'all' };
 try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) saveData = { ...saveData, ...JSON.parse(raw) };
@@ -48,6 +48,55 @@ const STAFF = [
   { id: 'bomber', name: 'Bomber', face: 'assets/faces/bomber.png', color: 0x8b5cf6 },
   { id: 'doremon_bata', name: 'Doremon / Bata', face: 'assets/faces/doremon_bata.png', color: 0x10b981 },
 ];
+
+const staffGrid = document.getElementById('staff-grid');
+
+function pickStaff() {
+  if (saveData.selectedStaffId && saveData.selectedStaffId !== 'all') {
+    const found = STAFF.find(s => s.id === saveData.selectedStaffId);
+    if (found) return found;
+  }
+  return STAFF[Math.floor(Math.random() * STAFF.length)];
+}
+
+function renderStaffPicker() {
+  if (!staffGrid) return;
+  staffGrid.innerHTML = '';
+
+  const options = [{ id: 'all', name: 'All (Mix)', isAll: true }, ...STAFF];
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'staff-card' + (saveData.selectedStaffId === opt.id ? ' active' : '');
+
+    if (opt.isAll) {
+      const badge = document.createElement('div');
+      badge.className = 'staff-all-badge';
+      badge.textContent = 'ALL';
+      btn.appendChild(badge);
+    } else {
+      const img = document.createElement('img');
+      img.src = opt.face;
+      img.alt = opt.name;
+      img.onerror = () => { img.style.display = 'none'; };
+      btn.appendChild(img);
+    }
+
+    const label = document.createElement('span');
+    label.textContent = opt.name;
+    btn.appendChild(label);
+
+    btn.addEventListener('click', () => {
+      saveData.selectedStaffId = opt.id;
+      persistSave();
+      renderStaffPicker();
+    });
+
+    staffGrid.appendChild(btn);
+  });
+}
+
+renderStaffPicker();
 
 let dialogueTimer = 0;
 function showCallout(staff, eventKey = 'chase') {
@@ -547,7 +596,7 @@ function startGame() {
   gameoverScreen.classList.add('hidden');
   hud.classList.remove('hidden');
   playAnim(['HumanArmature|Man_Run', 'Man_Run']);
-  showCallout(STAFF[Math.floor(Math.random() * STAFF.length)], 'start');
+  showCallout(pickStaff(), 'start');
 }
 
 function endGame() {
@@ -574,7 +623,7 @@ function endGame() {
 // --- Spawners ---
 function spawnWave() {
   const chosenLane = Math.floor(Math.random() * 3) - 1;
-  const staff = STAFF[Math.floor(Math.random() * STAFF.length)];
+  const staff = pickStaff();
 
   const obs = new THREE.Mesh(
     new THREE.BoxGeometry(1.9, 1.85, 1.4),
@@ -705,7 +754,7 @@ function animate() {
 
     calloutCooldown -= dt;
     if (calloutCooldown <= 0) {
-      showCallout(STAFF[Math.floor(Math.random() * STAFF.length)], 'chase');
+      showCallout(pickStaff(), 'chase');
       calloutCooldown = 6 + Math.random() * 4;
     }
 
