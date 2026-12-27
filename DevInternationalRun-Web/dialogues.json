@@ -1,0 +1,47 @@
+{
+  "chetak": {
+    "start": [
+      "Chetak: Physics class chhadiki kuade jaauchha?!"
+    ],
+    "chase": [
+      "Chetak: Vector direction bhul gela ki!",
+      "Chetak: Gravity tate dhariba!"
+    ]
+  },
+  "kata": {
+    "start": [
+      "Kata: Whistle baji gala, line re thaa!"
+    ],
+    "chase": [
+      "Kata: Ground re 10 round daund!",
+      "Kata: Speed kam gela ki?"
+    ]
+  },
+  "bagha": {
+    "start": [
+      "Bagha: Derivation khatam na kariki palauchha!"
+    ],
+    "chase": [
+      "Bagha: Formula mane rakh, ruk!",
+      "Bagha: Bagha hath ru bachibuni!"
+    ]
+  },
+  "bomber": {
+    "start": [
+      "Bomber: Hostel gate band, kuade jaauchha?!"
+    ],
+    "chase": [
+      "Bomber: Warden ku dekhi palauchu?",
+      "Bomber: Aaji fine lagiba!"
+    ]
+  },
+  "doremon_bata": {
+    "start": [
+      "Doremon / Bata: Chemistry lab chhadi kuade?!"
+    ],
+    "chase": [
+      "Doremon / Bata: Reaction bhul gela!",
+      "Doremon / Bata: Attendance zero karidebi!"
+    ]
+  }
+}

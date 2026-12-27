@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dev International Run</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="stat-pill">
+          <span class="label">SCORE</span>
+          <span id="score-val">0</span>
+        </div>
+        <div class="stat-pill coins">
+          <span class="label">COINS</span>
+          <span id="coins-val">0</span>
+        </div>
+        <div class="stat-pill best">
+          <span class="label">BEST</span>
+          <span id="best-val">0</span>
+        </div>
+      </div>
+
+      <!-- Odia / Hinglish Text-Only Callout Banner -->
+      <div id="dialogue-box" class="hidden">
+        <img id="dialogue-face" src="" alt="" />
+        <div class="dialogue-content">
+          <div id="dialogue-name">CHETAK</div>
+          <div id="dialogue-text"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start / Title Screen -->
+    <div id="start-screen" class="overlay">
+      <div class="title-card">
+        <div class="badge">CAMPUS EDITION</div>
+        <h1>DEV INTERNATIONAL<span>RUN</span></h1>
+        <p class="subtitle">Bunk the period. Dodge the staff. Reach the dome.</p>
+        <div class="roster-strip">
+          <div class="roster-chip">Chetak</div>
+          <div class="roster-chip">Kata</div>
+          <div class="roster-chip">Bagha</div>
+          <div class="roster-chip">Bomber</div>
+          <div class="roster-chip">Doremon</div>
+        </div>
+        <button id="play-btn" class="primary-btn">PLAY</button>
+        <div class="controls-hint">Swipe or Arrow Keys / Space / S to jump & slide</div>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="overlay hidden">
+      <div class="title-card">
+        <div class="badge danger">CAUGHT!</div>
+        <h2>DETENTION</h2>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <span class="label">SCORE</span>
+            <span id="final-score">0</span>
+          </div>
+          <div class="summary-item">
+            <span class="label">COINS</span>
+            <span id="final-coins">0</span>
+          </div>
+          <div class="summary-item">
+            <span class="label">BEST</span>
+            <span id="final-best">0</span>
+          </div>
+        </div>
+        <button id="retry-btn" class="primary-btn">RUN AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
