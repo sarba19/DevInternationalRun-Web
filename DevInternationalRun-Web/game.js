@@ -66,7 +66,7 @@ function showCallout(staff, eventKey = 'chase') {
 const scene = new THREE.Scene();
 const skyFallbackColor = new THREE.Color(0x6fb4ff);
 scene.background = skyFallbackColor;
-scene.fog = new THREE.FogExp2(0x88c2ff, 0.0065);
+scene.fog = new THREE.FogExp2(0x7c97a8, 0.0055);
 
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 220);
 camera.position.set(0, 3.8, 10.5);
@@ -85,7 +85,7 @@ if (renderer) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.05;
 
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
@@ -108,7 +108,7 @@ textureLoader.load(
     scene.background = tex;
     scene.environment = tex;
     if ('environmentIntensity' in scene) {
-      scene.environmentIntensity = 0.65;
+      scene.environmentIntensity = 0.6;
     }
   },
   undefined,
@@ -118,7 +118,7 @@ textureLoader.load(
   }
 );
 
-function stdMat(color, roughness = 0.55, metalness = 0.08) {
+function stdMat(color, roughness = 0.65, metalness = 0.05) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
 }
 
@@ -131,7 +131,6 @@ function makeRoadTexture() {
   ctx.fillStyle = '#252c3a';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle asphalt grain
   for (let i = 0; i < 6500; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
@@ -140,12 +139,10 @@ function makeRoadTexture() {
     ctx.fillRect(x, y, 2, 2);
   }
 
-  // Lane dividers (3 lanes)
   ctx.fillStyle = '#facc15';
   ctx.fillRect(166, 0, 8, 512);
   ctx.fillRect(338, 0, 8, 512);
 
-  // Dashed center highlights
   ctx.fillStyle = 'rgba(255,255,255,0.28)';
   for (let y = 16; y < 512; y += 96) {
     ctx.fillRect(82, y, 6, 48);
@@ -163,11 +160,65 @@ function makeRoadTexture() {
 
 const roadTex = makeRoadTexture();
 
+// Procedural Alpha-Cutout Leaf Cluster Texture (no extra image file needed)
+function makeLeafClusterTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  const puffs = [
+    [128, 130, 72, '#3b662b'],
+    [82, 145, 54, '#2d5220'],
+    [174, 142, 56, '#335c24'],
+    [125, 86, 56, '#4a7a35'],
+    [98, 112, 46, '#56883e'],
+    [156, 115, 44, '#416e2f'],
+    [128, 168, 52, '#244219'],
+  ];
+
+  puffs.forEach(([x, y, r, col]) => {
+    const grad = ctx.createRadialGradient(x, y - r * 0.2, r * 0.1, x, y, r);
+    grad.addColorStop(0, col);
+    grad.addColorStop(1, 'rgba(28, 52, 20, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Small leaf speckles for silhouette breakup
+  for (let i = 0; i < 140; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = Math.random() * 92;
+    const x = 128 + Math.cos(angle) * dist;
+    const y = 128 + Math.sin(angle) * dist * 0.85;
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(92,136,66,0.65)' : 'rgba(26,48,18,0.7)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 7 + Math.random() * 6, 3.5 + Math.random() * 3, angle, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const leafClusterTex = makeLeafClusterTexture();
+const sharedLeafMat = new THREE.MeshStandardMaterial({
+  map: leafClusterTex,
+  alphaTest: 0.35,
+  side: THREE.DoubleSide,
+  roughness: 0.9,
+  metalness: 0.0,
+});
+
 // Lighting
-const hemi = new THREE.HemisphereLight(0xdbeafe, 0x2b362b, 0.95);
+const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3b4d33, 0.9);
 scene.add(hemi);
 
-const sun = new THREE.DirectionalLight(0xfff4de, 1.85);
+const sun = new THREE.DirectionalLight(0xfff4de, 1.75);
 sun.position.set(18, 30, 16);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -180,7 +231,7 @@ sun.shadow.camera.bottom = -30;
 sun.shadow.bias = -0.0005;
 scene.add(sun);
 
-const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
 rimLight.position.set(-16, 12, -25);
 scene.add(rimLight);
 
@@ -190,7 +241,7 @@ const TRACK_LEN = 150;
 
 const ground = new THREE.Mesh(
   new THREE.BoxGeometry(10.5, 0.6, TRACK_LEN),
-  new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85, metalness: 0.05 })
+  new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.88, metalness: 0.04 })
 );
 ground.position.set(0, -0.3, -45);
 ground.receiveShadow = true;
@@ -200,18 +251,18 @@ scene.add(ground);
 [-5.35, 5.35].forEach(x => {
   const curb = new THREE.Mesh(
     new THREE.BoxGeometry(0.42, 0.42, TRACK_LEN),
-    stdMat(0xd1d5db, 0.8, 0.02)
+    stdMat(0xb8bec6, 0.88, 0.02)
   );
   curb.position.set(x, -0.06, -45);
   curb.receiveShadow = true;
   scene.add(curb);
 });
 
-// Sidewalks + grass
+// Sidewalks + muted rural grass
 [-6.7, 6.7].forEach(x => {
   const walk = new THREE.Mesh(
     new THREE.BoxGeometry(2.3, 0.36, TRACK_LEN),
-    stdMat(0x9ca3af, 0.88, 0.02)
+    stdMat(0x8a9199, 0.92, 0.02)
   );
   walk.position.set(x, -0.14, -45);
   walk.receiveShadow = true;
@@ -221,40 +272,30 @@ scene.add(ground);
 [-12.5, 12.5].forEach(x => {
   const grass = new THREE.Mesh(
     new THREE.BoxGeometry(10.5, 0.4, TRACK_LEN),
-    stdMat(0x2f7d3e, 0.92, 0.0)
+    stdMat(0x3b5d2b, 0.96, 0.0)
   );
   grass.position.set(x, -0.26, -45);
   grass.receiveShadow = true;
   scene.add(grass);
 });
 
-// Clouds (optional: set visible = false if they clash with the panorama sky)
-const clouds = [];
-for (let i = 0; i < 8; i++) {
-  const cloud = new THREE.Group();
-  const p1 = new THREE.Mesh(new THREE.SphereGeometry(2.3, 12, 10), stdMat(0xffffff, 0.95));
-  const p2 = new THREE.Mesh(new THREE.SphereGeometry(1.7, 12, 10), stdMat(0xf1f5f9, 0.95));
-  p2.position.set(1.8, -0.3, 0);
-  const p3 = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 10), stdMat(0xf1f5f9, 0.95));
-  p3.position.set(-1.7, -0.4, 0);
-  cloud.add(p1, p2, p3);
-  cloud.position.set((Math.random() - 0.5) * 60, 14 + Math.random() * 6, -20 - i * 17);
-  scene.add(cloud);
-  clouds.push(cloud);
-}
-
+// Muted campus dome (less toy-like than raw glossy blue)
 const domeGroup = new THREE.Group();
-const domeBase = new THREE.Mesh(new THREE.BoxGeometry(24, 10, 12), stdMat(0xf8fafc, 0.7));
+const domeBase = new THREE.Mesh(new THREE.BoxGeometry(24, 10, 12), stdMat(0xd6d3cd, 0.85, 0.05));
 domeBase.position.y = 5;
 domeBase.castShadow = true;
 domeBase.receiveShadow = true;
+
+const domeTrim = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.8, 12.4), stdMat(0x475569, 0.75, 0.15));
+domeTrim.position.y = 9.8;
+
 const domeTop = new THREE.Mesh(
   new THREE.SphereGeometry(9.2, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2),
-  stdMat(0x3b82f6, 0.4, 0.25)
+  stdMat(0x355c7d, 0.78, 0.1)
 );
 domeTop.position.y = 10;
 domeTop.castShadow = true;
-domeGroup.add(domeBase, domeTop);
+domeGroup.add(domeBase, domeTrim, domeTop);
 domeGroup.position.set(0, 0, -98);
 scene.add(domeGroup);
 
@@ -345,29 +386,44 @@ const sceneryProps = [];
 // --- Scenery Builders ---
 function createTree() {
   const tree = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.36, 2.2, 10), stdMat(0x6b4423, 0.9));
-  trunk.position.y = 1.1;
+
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.34, 2.8, 8),
+    stdMat(0x523a28, 0.95, 0.0)
+  );
+  trunk.position.y = 1.4;
   trunk.castShadow = true;
-  const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.55, 1), stdMat(0x1f7a3e, 0.85));
-  crown1.position.y = 3.0;
-  crown1.castShadow = true;
-  const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 1), stdMat(0x2b9348, 0.85));
-  crown2.position.set(0.65, 2.55, 0.3);
-  crown2.castShadow = true;
-  tree.add(trunk, crown1, crown2);
+  tree.add(trunk);
+
+  const cardGeo = new THREE.PlaneGeometry(3.8, 3.6);
+  const angles = [0, Math.PI * 0.33, Math.PI * 0.66];
+  angles.forEach((rotY, idx) => {
+    const card = new THREE.Mesh(cardGeo, sharedLeafMat);
+    card.position.set(
+      (idx - 1) * 0.25,
+      3.55 + (idx === 1 ? 0.35 : 0),
+      0
+    );
+    card.rotation.y = rotY + (Math.random() - 0.5) * 0.3;
+    card.castShadow = true;
+    tree.add(card);
+  });
+
+  const s = 0.85 + Math.random() * 0.35;
+  tree.scale.set(s, s, s);
   return tree;
 }
 
 function createLampPost(side) {
   const post = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 5.6, 10), stdMat(0x334155, 0.4, 0.75));
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 5.6, 10), stdMat(0x334155, 0.5, 0.65));
   pole.position.y = 2.8;
   pole.castShadow = true;
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.15, 0.15), stdMat(0x475569, 0.4, 0.75));
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.15, 0.15), stdMat(0x475569, 0.5, 0.65));
   arm.position.set(side * -0.7, 5.55, 0);
   const bulb = new THREE.Mesh(
     new THREE.BoxGeometry(0.5, 0.16, 0.28),
-    new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfde68a, emissiveIntensity: 1.6 })
+    new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfde68a, emissiveIntensity: 1.4 })
   );
   bulb.position.set(side * -1.25, 5.44, 0);
   post.add(pole, arm, bulb);
@@ -406,17 +462,17 @@ function spawnTrafficCar(blockedLane = null) {
 
   const car = new THREE.Group();
 
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.72, 4.1), stdMat(color, 0.25, 0.55));
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.72, 4.1), stdMat(color, 0.28, 0.5));
   chassis.position.y = 0.66;
   chassis.castShadow = true;
   chassis.receiveShadow = true;
 
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.66, 2.05), stdMat(0x1e293b, 0.15, 0.85));
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.66, 2.05), stdMat(0x1e293b, 0.18, 0.8));
   cabin.position.set(0, 1.32, oncoming ? 0.18 : -0.18);
   cabin.castShadow = true;
 
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef9c3, emissiveIntensity: 2.2 });
-  const tailMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.8 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef9c3, emissiveIntensity: 2.0 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.6 });
 
   const frontZ = oncoming ? 2.07 : -2.07;
   const backZ = oncoming ? -2.07 : 2.07;
@@ -522,7 +578,7 @@ function spawnWave() {
 
   const obs = new THREE.Mesh(
     new THREE.BoxGeometry(1.9, 1.85, 1.4),
-    stdMat(staff.color, 0.4, 0.25)
+    stdMat(staff.color, 0.45, 0.2)
   );
   obs.position.set(chosenLane * LANE_WIDTH, 0.925, -74);
   obs.castShadow = true;
@@ -535,7 +591,7 @@ function spawnWave() {
   for (let i = 0; i < 3; i++) {
     const coin = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, 0.16, 16),
-      stdMat(0xfacc15, 0.2, 0.85)
+      stdMat(0xfacc15, 0.22, 0.85)
     );
     coin.rotation.x = Math.PI / 2;
     coin.position.set(coinLane * LANE_WIDTH, 1.1, -69 - i * 2.6);
@@ -616,11 +672,6 @@ function animate() {
     scene.backgroundRotation.y = (scene.backgroundRotation.y || 0) + (isRunning ? dt * 0.015 : 0);
   }
 
-  clouds.forEach(cl => {
-    cl.position.x += dt * 1.4;
-    if (cl.position.x > 34) cl.position.x = -34;
-  });
-
   if (isRunning) {
     speed = Math.min(44, speed + dt * 0.45);
     roadTex.offset.y -= (speed * dt) / 10;
@@ -685,7 +736,6 @@ function animate() {
       }
     }
 
-    // Traffic movement + full-length hitbox collision
     const playerHalfH = slideTimer > 0 ? 0.85 : 1.55;
     for (let i = trafficCars.length - 1; i >= 0; i--) {
       const t = trafficCars[i];
