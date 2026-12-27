@@ -64,8 +64,9 @@ function showCallout(staff, eventKey = 'chase') {
 
 // --- Three.js Setup (Grounded 3D + Lighting) ---
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x6fb4ff);
-scene.fog = new THREE.FogExp2(0x88c2ff, 0.0115);
+const skyFallbackColor = new THREE.Color(0x6fb4ff);
+scene.background = skyFallbackColor;
+scene.fog = new THREE.FogExp2(0x88c2ff, 0.0065);
 
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 220);
 camera.position.set(0, 3.8, 10.5);
@@ -78,6 +79,26 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
+
+// Equirectangular Sky & Environment Map (match exact filename in assets/)
+const textureLoader = new THREE.TextureLoader();
+textureLoader.load(
+  'assets/rural_asphalt_road_1k.jpg',
+  (tex) => {
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    scene.background = tex;
+    scene.environment = tex;
+    if ('environmentIntensity' in scene) {
+      scene.environmentIntensity = 0.65;
+    }
+  },
+  undefined,
+  () => {
+    scene.background = skyFallbackColor;
+  }
+);
 
 function stdMat(color, roughness = 0.55, metalness = 0.08) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -189,7 +210,7 @@ scene.add(ground);
   scene.add(grass);
 });
 
-// Clouds
+// Clouds (optional: set visible = false if they clash with the panorama sky)
 const clouds = [];
 for (let i = 0; i < 8; i++) {
   const cloud = new THREE.Group();
@@ -572,6 +593,10 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   if (mixer) mixer.update(dt);
+
+  if (scene.background && scene.background.isTexture && 'backgroundRotation' in scene) {
+    scene.backgroundRotation.y = (scene.backgroundRotation.y || 0) + (isRunning ? dt * 0.015 : 0);
+  }
 
   clouds.forEach(cl => {
     cl.position.x += dt * 1.4;
