@@ -17,10 +17,6 @@ const finalScore = document.getElementById('final-score');
 const finalCoins = document.getElementById('final-coins');
 const finalBest = document.getElementById('final-best');
 
-const questionBar = document.getElementById('question-bar');
-const questionText = document.getElementById('question-text');
-const questionMove = document.getElementById('question-move');
-
 const dialogueBox = document.getElementById('dialogue-box');
 const dialogueFace = document.getElementById('dialogue-face');
 const dialogueName = document.getElementById('dialogue-name');
@@ -38,18 +34,6 @@ bestVal.textContent = saveData.bestScore;
 function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
 }
-
-// --- 12th Board Question Walls (jump = low wall, slide = high overhead wall) ---
-const BOARD_12_WALLS = [
-  { q: 'd/dx (ln x) = ?', ans: '1/x', move: 'jump' },
-  { q: '∫ cos(x) dx = ?', ans: 'sin(x) + C', move: 'slide' },
-  { q: 'pH of pure water?', ans: '7', move: 'jump' },
-  { q: 'SI unit of capacitance?', ans: 'Farad', move: 'slide' },
-  { q: 'sin²θ + cos²θ = ?', ans: '1', move: 'jump' },
-  { q: 'Magnetic flux SI unit?', ans: 'Weber', move: 'slide' },
-  { q: 'd/dx (e^x) = ?', ans: 'e^x', move: 'jump' },
-  { q: 'DNA double helix models?', ans: 'Watson & Crick', move: 'slide' },
-];
 
 // --- Dialogue Data ---
 let dialogues = {};
@@ -279,37 +263,6 @@ const sharedLeafMat = new THREE.MeshStandardMaterial({
   metalness: 0.0,
 });
 
-// Question Wall Texture Builder
-function makeWallTexture(item, accentHex) {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, 0, 512, 256);
-
-  ctx.fillStyle = accentHex;
-  ctx.fillRect(0, 0, 512, 54);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 26px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(`12TH • ${item.move.toUpperCase()}`, 256, 28);
-
-  ctx.font = '800 32px sans-serif';
-  ctx.fillText(item.q, 256, 122);
-
-  ctx.fillStyle = '#facc15';
-  ctx.font = '900 38px sans-serif';
-  ctx.fillText(item.ans, 256, 196);
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 // Lighting
 const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3b4d33, 0.9);
 scene.add(hemi);
@@ -538,6 +491,79 @@ for (let z = -6; z >= -94; z -= 14) {
   });
 }
 
+// --- School Obstacle Builders (No UI Pop-ups) ---
+function createSchoolObstacle(kind, staff) {
+  const group = new THREE.Group();
+  let minY = 0;
+  let maxY = 1.5;
+
+  if (kind === 'bag') {
+    // Low dropped school bag -> JUMP
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.05, 0.9), stdMat(staff.color, 0.65, 0.08));
+    body.position.y = 0.525;
+    body.castShadow = true;
+    const pocket = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 0.2), stdMat(0x1e293b, 0.7, 0.1));
+    pocket.position.set(0, 0.38, 0.5);
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.95), stdMat(0x0f172a, 0.8, 0.05));
+    strap.position.set(0, 0.98, 0);
+    group.add(body, pocket, strap);
+    minY = 0;
+    maxY = 1.25;
+  } else if (kind === 'cone') {
+    // Wet-floor cone cluster -> JUMP
+    [-0.55, 0.55].forEach(x => {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.68), stdMat(0x1f2937, 0.85, 0.1));
+      base.position.set(x, 0.06, 0);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 12), stdMat(0xf97316, 0.55, 0.05));
+      cone.position.set(x, 0.65, 0);
+      cone.castShadow = true;
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.18, 12), stdMat(0xf8fafc, 0.5, 0.05));
+      stripe.position.set(x, 0.68, 0);
+      group.add(base, cone, stripe);
+    });
+    minY = 0;
+    maxY = 1.2;
+  } else if (kind === 'shutter') {
+    // Overhead notice-board / shutter bar -> SLIDE
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.05, 0.38), stdMat(staff.color, 0.45, 0.15));
+    board.position.y = 2.45;
+    board.castShadow = true;
+    const poleMat = stdMat(0x475569, 0.5, 0.6);
+    [-1.05, 1.05].forEach(px => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 8), poleMat);
+      pole.position.set(px, 1.5, 0);
+      pole.castShadow = true;
+      group.add(pole);
+    });
+    group.add(board);
+    minY = 1.9;
+    maxY = 3.1;
+  } else {
+    // Stacked classroom desks -> DODGE lane
+    const wood = stdMat(0x92400e, 0.8, 0.05);
+    const frame = stdMat(0x334155, 0.55, 0.55);
+    const top1 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.18, 1.2), wood);
+    top1.position.y = 1.05;
+    top1.castShadow = true;
+    const top2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.18, 1.1), wood);
+    top2.position.y = 2.05;
+    top2.castShadow = true;
+    const legGeo = new THREE.BoxGeometry(0.14, 2.05, 0.14);
+    [[-0.9, -0.45], [0.9, -0.45], [-0.9, 0.45], [0.9, 0.45]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(legGeo, frame);
+      leg.position.set(lx, 1.025, lz);
+      leg.castShadow = true;
+      group.add(leg);
+    });
+    group.add(top1, top2);
+    minY = 0;
+    maxY = 2.25;
+  }
+
+  group.userData = { type: 'obstacle', kind, staff, minY, maxY };
+  return group;
+}
+
 function resetGame() {
   obstacles.forEach(o => scene.remove(o));
   coinMeshes.forEach(c => scene.remove(c));
@@ -560,7 +586,6 @@ function resetGame() {
 
   scoreVal.textContent = '0';
   coinsVal.textContent = '0';
-  questionBar.classList.add('hidden');
   dialogueBox.classList.add('hidden');
   playAnim(['HumanArmature|Man_Idle', 'Man_Idle']);
 }
@@ -596,36 +621,18 @@ function endGame() {
   gameoverScreen.classList.remove('hidden');
 }
 
-// --- Spawners (12th Question Walls) ---
+// --- Spawner ---
+const OBSTACLE_KINDS = ['bag', 'cone', 'shutter', 'desk'];
+
 function spawnWave() {
   const chosenLane = Math.floor(Math.random() * 3) - 1;
   const staff = pickStaff();
-  const wallItem = BOARD_12_WALLS[Math.floor(Math.random() * BOARD_12_WALLS.length)];
-  const isSlideWall = wallItem.move === 'slide';
-  const accentHex = '#' + staff.color.toString(16).padStart(6, '0');
-  const tex = makeWallTexture(wallItem, accentHex);
+  const kind = OBSTACLE_KINDS[Math.floor(Math.random() * OBSTACLE_KINDS.length)];
 
-  const obs = new THREE.Mesh(
-    new THREE.BoxGeometry(2.15, isSlideWall ? 1.35 : 1.55, 1.25),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.1 })
-  );
-  // Low wall -> JUMP over; high overhead wall -> SLIDE under
-  obs.position.set(chosenLane * LANE_WIDTH, isSlideWall ? 2.45 : 0.78, -74);
-  obs.castShadow = true;
-  obs.receiveShadow = true;
-  obs.userData = {
-    type: 'obstacle',
-    staff,
-    move: wallItem.move,
-    minY: isSlideWall ? 1.78 : 0,
-    maxY: isSlideWall ? 3.2 : 1.55,
-  };
+  const obs = createSchoolObstacle(kind, staff);
+  obs.position.set(chosenLane * LANE_WIDTH, 0, -74);
   scene.add(obs);
   obstacles.push(obs);
-
-  questionText.textContent = `${wallItem.q}  (${wallItem.ans})`;
-  questionMove.textContent = wallItem.move.toUpperCase();
-  questionBar.classList.remove('hidden');
 
   const coinLane = (chosenLane + 1) > 1 ? -1 : chosenLane + 1;
   for (let i = 0; i < 3; i++) {
@@ -755,7 +762,7 @@ function animate() {
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnWave();
-      spawnTimer = Math.max(1.1, 1.9 - speed * 0.015);
+      spawnTimer = Math.max(0.9, 1.65 - speed * 0.015);
     }
 
     sceneryTimer -= dt;
@@ -780,8 +787,8 @@ function animate() {
       const o = obstacles[i];
       o.position.z += speed * dt;
       const { minY, maxY } = o.userData;
-      const hitZ = Math.abs(o.position.z - player.position.z) < 1.15;
-      const hitX = Math.abs(o.position.x - player.position.x) < 1.15;
+      const hitZ = Math.abs(o.position.z - player.position.z) < 1.1;
+      const hitX = Math.abs(o.position.x - player.position.x) < 1.1;
       const hitY = playerTop > minY && playerBottom < maxY;
 
       if (hitZ && hitX && hitY) {
