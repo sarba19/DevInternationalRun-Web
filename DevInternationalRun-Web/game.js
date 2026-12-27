@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // --- DOM Elements ---
 const canvas = document.getElementById('game-canvas');
@@ -76,7 +77,6 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-// Stepped gradient map for crisp anime cel-shading
 const gradCanvas = document.createElement('canvas');
 gradCanvas.width = 4;
 gradCanvas.height = 1;
@@ -128,7 +128,6 @@ ground.position.set(0, -0.3, -45);
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Lane stripes
 [-LANE_WIDTH / 2, LANE_WIDTH / 2].forEach(x => {
   const stripe = new THREE.Mesh(
     new THREE.BoxGeometry(0.14, 0.05, TRACK_LEN),
@@ -138,7 +137,6 @@ scene.add(ground);
   scene.add(stripe);
 });
 
-// Campus grass borders
 [-8.5, 8.5].forEach(x => {
   const grass = new THREE.Mesh(
     new THREE.BoxGeometry(6.5, 0.4, TRACK_LEN),
@@ -149,7 +147,6 @@ scene.add(ground);
   scene.add(grass);
 });
 
-// Distant stylized campus dome landmark
 const domeGroup = new THREE.Group();
 const domeBase = new THREE.Mesh(new THREE.BoxGeometry(22, 10, 12), toonMat(0xf8fafc));
 domeBase.position.y = 5;
@@ -164,22 +161,64 @@ domeGroup.add(domeBase, domeTop);
 domeGroup.position.set(0, 0, -96);
 scene.add(domeGroup);
 
-// --- Player Runner ---
+// --- Player Runner (.glb) ---
 const player = new THREE.Group();
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 1.0, 6, 12), toonMat(0xffd166));
-body.position.y = 1.05;
-body.castShadow = true;
-addOutline(body, 1.07);
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), toonMat(0xffe0bd));
-head.position.y = 2.0;
-head.castShadow = true;
-addOutline(head, 1.08);
-player.add(body, head);
 scene.add(player);
+
+let mixer = null;
+const actions = {};
+let activeAction = null;
+
+function playAnim(names, loopOnce = false) {
+  if (!mixer) return;
+  const list = Array.isArray(names) ? names : [names];
+  const key = list.find(n => actions[n]);
+  if (!key) return;
+  const next = actions[key];
+  if (next === activeAction) return;
+
+  next.reset();
+  next.setLoop(loopOnce ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+  next.clampWhenFinished = loopOnce;
+  next.fadeIn(0.15).play();
+  if (activeAction) activeAction.fadeOut(0.15);
+  activeAction = next;
+}
+
+const loader = new GLTFLoader();
+loader.load(
+  'assets/runner.glb',
+  (gltf) => {
+    const model = gltf.scene;
+    model.scale.setScalar(1.15);
+    model.rotation.y = Math.PI;
+    model.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+    player.add(model);
+
+    if (gltf.animations && gltf.animations.length) {
+      mixer = new THREE.AnimationMixer(model);
+      gltf.animations.forEach((clip) => {
+        actions[clip.name] = mixer.clipAction(clip);
+      });
+      playAnim(
+        isRunning
+          ? ['HumanArmature|Man_Run', 'Man_Run', gltf.animations[0].name]
+          : ['HumanArmature|Man_Idle', 'Man_Idle', gltf.animations[0].name]
+      );
+    }
+  },
+  undefined,
+  (err) => console.error('GLB load failed:', err)
+);
 
 // --- State ---
 let isRunning = false;
-let lane = 0; // -1, 0, 1
+let lane = 0;
 let targetX = 0;
 let yVel = 0;
 let isJumping = false;
@@ -214,6 +253,7 @@ function resetGame() {
   scoreVal.textContent = '0';
   coinsVal.textContent = '0';
   dialogueBox.classList.add('hidden');
+  playAnim(['HumanArmature|Man_Idle', 'Man_Idle']);
 }
 
 function startGame() {
@@ -222,11 +262,13 @@ function startGame() {
   startScreen.classList.add('hidden');
   gameoverScreen.classList.add('hidden');
   hud.classList.remove('hidden');
+  playAnim(['HumanArmature|Man_Run', 'Man_Run']);
   showCallout(STAFF[Math.floor(Math.random() * STAFF.length)], 'start');
 }
 
 function endGame() {
   isRunning = false;
+  playAnim(['HumanArmature|Man_Death', 'Man_Death'], true);
   if (navigator.vibrate) navigator.vibrate(120);
   const roundedScore = Math.floor(score);
   if (roundedScore > saveData.bestScore) {
@@ -260,7 +302,6 @@ function spawnWave() {
   scene.add(obs);
   obstacles.push(obs);
 
-  // Coin line in a free lane
   const coinLane = (chosenLane + 1) > 1 ? -1 : chosenLane + 1;
   for (let i = 0; i < 3; i++) {
     const coin = new THREE.Mesh(
@@ -288,6 +329,7 @@ function jump() {
   yVel = 13.5;
   slideTimer = 0;
   player.scale.set(0.9, 1.15, 0.9);
+  playAnim(['HumanArmature|Man_Jump', 'Man_Jump'], true);
 }
 
 function slide() {
@@ -335,17 +377,16 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (mixer) mixer.update(dt);
 
   if (isRunning) {
     speed = Math.min(44, speed + dt * 0.45);
     score += dt * speed * 0.6;
     scoreVal.textContent = Math.floor(score);
 
-    // Smooth lane switch + tilt
     player.position.x = THREE.MathUtils.lerp(player.position.x, targetX, dt * 14);
     player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, (player.position.x - targetX) * 0.12, dt * 12);
 
-    // Jump physics
     if (isJumping) {
       player.position.y += yVel * dt;
       yVel -= 34 * dt;
@@ -354,16 +395,15 @@ function animate() {
         isJumping = false;
         yVel = 0;
         player.scale.set(1, 1, 1);
+        if (isRunning) playAnim(['HumanArmature|Man_Run', 'Man_Run']);
       }
     }
 
-    // Slide timer
     if (slideTimer > 0) {
       slideTimer -= dt;
       if (slideTimer <= 0 && !isJumping) player.scale.set(1, 1, 1);
     }
 
-    // Dialogue timer
     if (dialogueTimer > 0) {
       dialogueTimer -= dt;
       if (dialogueTimer <= 0) dialogueBox.classList.add('hidden');
@@ -375,14 +415,12 @@ function animate() {
       calloutCooldown = 6 + Math.random() * 4;
     }
 
-    // Spawn waves
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnWave();
       spawnTimer = Math.max(0.65, 1.45 - speed * 0.018);
     }
 
-    // Move & collide obstacles
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
       o.position.z += speed * dt;
@@ -398,7 +436,6 @@ function animate() {
       }
     }
 
-    // Move & collect coins
     for (let i = coinMeshes.length - 1; i >= 0; i--) {
       const c = coinMeshes[i];
       c.position.z += speed * dt;
