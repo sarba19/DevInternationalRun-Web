@@ -72,18 +72,35 @@ const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerH
 camera.position.set(0, 3.8, 10.5);
 camera.lookAt(0, 1.8, -10);
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'default' });
+} catch (err) {
+  console.error('WebGL unavailable:', err);
+}
 
-// Equirectangular Sky & Environment Map (match exact filename in assets/)
+if (renderer) {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    isRunning = false;
+  });
+
+  canvas.addEventListener('webglcontextrestored', () => {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+// Equirectangular Sky & Environment Map
 const textureLoader = new THREE.TextureLoader();
 textureLoader.load(
-  'assets/rural_asphalt_road_1k.jpg',
+  'assets/rural_asphalt_road_1k.png',
   (tex) => {
     tex.mapping = THREE.EquirectangularReflectionMapping;
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -95,7 +112,8 @@ textureLoader.load(
     }
   },
   undefined,
-  () => {
+  (err) => {
+    console.error('Sky texture load failed:', err);
     scene.background = skyFallbackColor;
   }
 );
@@ -584,7 +602,7 @@ retryBtn.addEventListener('click', startGame);
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (renderer) renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
 // --- Main Loop ---
@@ -730,6 +748,6 @@ function animate() {
     }
   }
 
-  renderer.render(scene, camera);
+  if (renderer) renderer.render(scene, camera);
 }
 animate();
