@@ -35,11 +35,91 @@ function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
 }
 
-// --- Dialogue Data ---
-let dialogues = {};
+// --- Dialogue Data (Main Lines + Extras + JSON Override) ---
+const FALLBACK_DIALOGUES = {
+  kata: {
+    start: [
+      'Tum sala khali gap raha hai!',
+      'Whistle baji gala, line re thaa!',
+    ],
+    chase: [
+      'Tum sala khali gap raha hai!',
+      'Double time doud, bunk karibu?',
+      'PE period re kaha lukauchu?',
+    ],
+    gameover: [
+      'Tum sala khali gap raha hai! Detention register re lekha.',
+    ],
+  },
+  john: {
+    start: [
+      'Raat mein ayo doubt solve kar dunga.',
+      'Class chhod ke kahan bhaag raha hai?',
+    ],
+    chase: [
+      'Raat mein ayo doubt solve kar dunga!',
+      'Ruk ja, tera physics doubt abhi clear karta hoon.',
+      'Derivation skip karke kidhar ja raha hai?',
+    ],
+    gameover: [
+      'Raat mein ayo doubt solve kar dunga — par pehle staff room chal.',
+    ],
+  },
+  bomber: {
+    start: [
+      'Kone mein ayo.',
+      'Gate lock kar diya, ab kahan jayega?',
+    ],
+    chase: [
+      'Kone mein ayo!',
+      'Idhar aa, warden check chal raha hai.',
+      'ID card kouthi? Corridor re ruk!',
+    ],
+    gameover: [
+      'Kone mein ayo. Aaj tera final check hai.',
+    ],
+  },
+  doremon_bata: {
+    start: [
+      'Ee pila chida ho!',
+      'Lab table chhadi kuade jaichu?',
+    ],
+    chase: [
+      'Ee pila chida ho!',
+      'Chalk dust re bharidebi, ruk!',
+      'Beaker bhangiki palaijibu?',
+    ],
+    gameover: [
+      'Ee pila chida ho! Dhora padigalu na.',
+    ],
+  },
+  bagha: {
+    start: [
+      'Bagha akhi ru kehi banchi paribeni.',
+      'Velocity check karuchi, doudile chalibani.',
+    ],
+    chase: [
+      'Bagha akhi ru kehi banchi paribeni!',
+      'Frame ru bahar jaibuni, dhari nebi.',
+      'Friction kam karibi, break lagaa!',
+    ],
+    gameover: [
+      'Bagha akhi ru kehi banchi paribeni.',
+    ],
+  },
+};
+
+let dialogues = { ...FALLBACK_DIALOGUES };
 fetch('dialogues.json')
   .then(r => r.json())
-  .then(d => { dialogues = d; })
+  .then(d => {
+    if (!d || typeof d !== 'object') return;
+    const merged = { ...FALLBACK_DIALOGUES };
+    Object.keys(d).forEach((key) => {
+      merged[key] = { ...(FALLBACK_DIALOGUES[key] || {}), ...d[key] };
+    });
+    dialogues = merged;
+  })
   .catch(() => {});
 
 const STAFF = [
@@ -102,8 +182,16 @@ renderStaffPicker();
 
 let dialogueTimer = 0;
 function showCallout(staff, eventKey = 'chase') {
-  const pool = (dialogues[staff.id] && dialogues[staff.id][eventKey]) || [];
-  const line = pool.length ? pool[Math.floor(Math.random() * pool.length)] : `${staff.name}: Stop right there!`;
+  const livePool = dialogues[staff.id] && dialogues[staff.id][eventKey];
+  const fallbackPool = FALLBACK_DIALOGUES[staff.id] && FALLBACK_DIALOGUES[staff.id][eventKey];
+  const pool = (Array.isArray(livePool) && livePool.length)
+    ? livePool
+    : (Array.isArray(fallbackPool) && fallbackPool.length ? fallbackPool : []);
+
+  const line = pool.length
+    ? pool[Math.floor(Math.random() * pool.length)]
+    : `${staff.name}: Stop right there!`;
+
   dialogueName.textContent = staff.name;
   dialogueText.textContent = line;
   dialogueFace.src = staff.face;
@@ -422,7 +510,6 @@ chaserTorso.castShadow = true;
 const chaserCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 0.22, 10), stdMat(0xf8fafc, 0.7, 0.05));
 chaserCollar.position.y = 2.08;
 
-// Hip pivots so legs swing from the hip without detaching
 const chaserLegMat = stdMat(0x1e293b, 0.8, 0.1);
 const chaserLegLPivot = new THREE.Group();
 chaserLegLPivot.position.set(-0.2, 0.96, 0);
@@ -438,7 +525,6 @@ chaserLegRMesh.position.y = -0.46;
 chaserLegRMesh.castShadow = true;
 chaserLegRPivot.add(chaserLegRMesh);
 
-// Shoulder pivots for arms
 const chaserArmLPivot = new THREE.Group();
 chaserArmLPivot.position.set(-0.5, 1.92, 0);
 const chaserArmLMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.58, 4, 8), chaserCoatMat);
@@ -453,7 +539,6 @@ chaserArmRMesh.position.y = -0.36;
 chaserArmRMesh.castShadow = true;
 chaserArmRPivot.add(chaserArmRMesh);
 
-// Head + circular portrait medallion (no flat podium sticker)
 const chaserHeadGroup = new THREE.Group();
 chaserHeadGroup.position.set(0, 2.48, 0);
 
@@ -698,7 +783,10 @@ function startGame() {
 function endGame() {
   if (!isRunning) return;
   isRunning = false;
+  const caughtStaff = pickStaff();
+  syncChaserToStaff(caughtStaff);
   chaser.position.set(player.position.x + 0.45, 0, player.position.z + 2.3);
+  showCallout(caughtStaff, 'gameover');
   playAnim(['HumanArmature|Man_Death', 'Man_Death'], true);
   if (navigator.vibrate) navigator.vibrate(140);
   const roundedScore = Math.floor(score);
