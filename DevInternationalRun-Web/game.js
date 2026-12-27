@@ -91,6 +91,7 @@ function renderStaffPicker() {
       saveData.selectedStaffId = opt.id;
       persistSave();
       renderStaffPicker();
+      syncChaserToStaff(pickStaff());
     });
 
     staffGrid.appendChild(btn);
@@ -119,8 +120,8 @@ scene.background = skyFallbackColor;
 scene.fog = new THREE.FogExp2(0x7c97a8, 0.0055);
 
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 220);
-camera.position.set(0, 3.8, 10.5);
-camera.lookAt(0, 1.8, -10);
+camera.position.set(0, 4.4, 12.2);
+camera.lookAt(0, 1.9, -10);
 
 let renderer = null;
 try {
@@ -409,6 +410,49 @@ loader.load(
   (err) => console.error('GLB load failed:', err)
 );
 
+// --- Chasing Teacher (Subway Surfers style) ---
+const chaser = new THREE.Group();
+scene.add(chaser);
+
+const chaserCoatMat = stdMat(0x3b82f6, 0.55, 0.1);
+const chaserBody = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.75, 0.65), chaserCoatMat);
+chaserBody.position.y = 1.25;
+chaserBody.castShadow = true;
+
+const chaserLegMat = stdMat(0x1e293b, 0.8, 0.1);
+const chaserLegL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.95, 0.42), chaserLegMat);
+chaserLegL.position.set(-0.3, 0.48, 0);
+const chaserLegR = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.95, 0.42), chaserLegMat);
+chaserLegR.position.set(0.3, 0.48, 0);
+
+const chaserFaceTexLoader = new THREE.TextureLoader();
+const chaserFaceMat = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide });
+const chaserHead = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), chaserFaceMat);
+chaserHead.position.set(0, 2.65, 0.36);
+
+chaser.add(chaserBody, chaserLegL, chaserLegR, chaserHead);
+chaser.position.set(0, 0, 4.8);
+
+let chaserFollowX = 0;
+let chaserSurge = 0;
+
+function syncChaserToStaff(staff) {
+  chaserCoatMat.color.setHex(staff.color);
+  chaserFaceTexLoader.load(
+    staff.face,
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      chaserFaceMat.map = tex;
+      chaserFaceMat.needsUpdate = true;
+      chaserHead.visible = true;
+    },
+    undefined,
+    () => { chaserHead.visible = false; }
+  );
+}
+
+syncChaserToStaff(pickStaff());
+
 // --- State ---
 let isRunning = false;
 let lane = 0;
@@ -498,7 +542,6 @@ function createSchoolObstacle(kind, staff) {
   let maxY = 1.5;
 
   if (kind === 'bag') {
-    // Low dropped school bag -> JUMP
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.05, 0.9), stdMat(staff.color, 0.65, 0.08));
     body.position.y = 0.525;
     body.castShadow = true;
@@ -510,7 +553,6 @@ function createSchoolObstacle(kind, staff) {
     minY = 0;
     maxY = 1.25;
   } else if (kind === 'cone') {
-    // Wet-floor cone cluster -> JUMP
     [-0.55, 0.55].forEach(x => {
       const base = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.68), stdMat(0x1f2937, 0.85, 0.1));
       base.position.set(x, 0.06, 0);
@@ -524,7 +566,6 @@ function createSchoolObstacle(kind, staff) {
     minY = 0;
     maxY = 1.2;
   } else if (kind === 'shutter') {
-    // Overhead notice-board / shutter bar -> SLIDE
     const board = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.05, 0.38), stdMat(staff.color, 0.45, 0.15));
     board.position.y = 2.45;
     board.castShadow = true;
@@ -539,7 +580,6 @@ function createSchoolObstacle(kind, staff) {
     minY = 1.9;
     maxY = 3.1;
   } else {
-    // Stacked classroom desks -> DODGE lane
     const wood = stdMat(0x92400e, 0.8, 0.05);
     const frame = stdMat(0x334155, 0.55, 0.55);
     const top1 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.18, 1.2), wood);
@@ -574,6 +614,9 @@ function resetGame() {
   targetX = 0;
   player.position.set(0, 0, 0);
   player.scale.set(1, 1, 1);
+  chaserFollowX = 0;
+  chaserSurge = 0;
+  chaser.position.set(0, 0, 4.8);
   yVel = 0;
   isJumping = false;
   slideTimer = 0;
@@ -592,17 +635,20 @@ function resetGame() {
 
 function startGame() {
   resetGame();
+  const activeStaff = pickStaff();
+  syncChaserToStaff(activeStaff);
   isRunning = true;
   startScreen.classList.add('hidden');
   gameoverScreen.classList.add('hidden');
   hud.classList.remove('hidden');
   playAnim(['HumanArmature|Man_Run', 'Man_Run']);
-  showCallout(pickStaff(), 'start');
+  showCallout(activeStaff, 'start');
 }
 
 function endGame() {
   if (!isRunning) return;
   isRunning = false;
+  chaser.position.set(player.position.x, 0, player.position.z + 2.1);
   playAnim(['HumanArmature|Man_Death', 'Man_Death'], true);
   if (navigator.vibrate) navigator.vibrate(140);
   const roundedScore = Math.floor(score);
@@ -701,6 +747,7 @@ retryBtn.addEventListener('click', startGame);
 menuBtn?.addEventListener('click', () => {
   resetGame();
   renderStaffPicker();
+  syncChaserToStaff(pickStaff());
   gameoverScreen.classList.add('hidden');
   startScreen.classList.remove('hidden');
 });
@@ -721,6 +768,10 @@ function animate() {
   if (scene.background && scene.background.isTexture && 'backgroundRotation' in scene) {
     scene.backgroundRotation.y = (scene.backgroundRotation.y || 0) + (isRunning ? dt * 0.015 : 0);
   }
+
+  const chaseTargetX = THREE.MathUtils.lerp(chaserFollowX, player.position.x, Math.min(1, dt * 6.5));
+  chaserFollowX = chaseTargetX;
+  chaser.position.x = THREE.MathUtils.lerp(chaser.position.x, chaseTargetX, dt * 10);
 
   if (isRunning) {
     speed = Math.min(44, speed + dt * 0.45);
@@ -747,6 +798,15 @@ function animate() {
       slideTimer -= dt;
       if (slideTimer <= 0 && !isJumping) player.scale.set(1, 1, 1);
     }
+
+    // Chaser stride & rubber-band surge
+    const stride = Math.sin(clock.elapsedTime * 13);
+    chaserSurge = THREE.MathUtils.lerp(chaserSurge, Math.sin(clock.elapsedTime * 2.2) * 0.45, dt * 2);
+    chaser.position.z = 4.8 - chaserSurge;
+    chaser.position.y = Math.abs(stride) * 0.22;
+    chaser.rotation.z = stride * 0.06;
+    chaserLegL.rotation.x = stride * 0.65;
+    chaserLegR.rotation.x = -stride * 0.65;
 
     if (dialogueTimer > 0) {
       dialogueTimer -= dt;
@@ -819,6 +879,11 @@ function animate() {
         coinMeshes.splice(i, 1);
       }
     }
+  } else {
+    chaser.position.y = 0;
+    chaser.rotation.z = 0;
+    chaserLegL.rotation.x = 0;
+    chaserLegR.rotation.x = 0;
   }
 
   if (renderer) renderer.render(scene, camera);
