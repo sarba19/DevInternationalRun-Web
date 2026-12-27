@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'https://esm.sh/three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader } from 'https://esm.sh/three/examples/jsm/loaders/GLTFLoader.js?external=three';
 
 // --- DOM Elements ---
 const canvas = document.getElementById('game-canvas');
@@ -68,7 +68,7 @@ scene.background = new THREE.Color(0x8ec5ff);
 scene.fog = new THREE.Fog(0x8ec5ff, 35, 115);
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 200);
-camera.position.set(0, 6.2, 10.5);
+camera.position.set(0, 4.5, 13.5);
 camera.lookAt(0, 2.0, -8);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -190,8 +190,17 @@ loader.load(
   'assets/runner.glb',
   (gltf) => {
     const model = gltf.scene;
-    model.scale.setScalar(1.15);
     model.rotation.y = Math.PI;
+
+    const box = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    if (size.y > 0) {
+      model.scale.setScalar(2.2 / size.y);
+      box.setFromObject(model);
+      model.position.y -= box.min.y;
+    }
+
     model.traverse((obj) => {
       if (obj.isMesh) {
         obj.castShadow = true;
