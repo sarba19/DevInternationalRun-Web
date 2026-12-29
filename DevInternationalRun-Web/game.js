@@ -35,90 +35,104 @@ function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
 }
 
-// --- Dialogue Data (Main Lines + Extras + JSON Override) ---
-const FALLBACK_DIALOGUES = {
+// --- Superpowers & Dialogue Data ---
+const SUPERPOWERS = {
   kata: {
-    start: [
-      'Tum sala khali gap raha hai!',
-      'Whistle baji gala, line re thaa!',
-    ],
-    chase: [
-      'Tum sala khali gap raha hai!',
-      'Double time doud, bunk karibu?',
-      'PE period re kaha lukauchu?',
-    ],
-    gameover: [
-      'Tum sala khali gap raha hai! Detention register re lekha.',
-    ],
+    tag: 'BIG TALK',
+    border: '#f97316',
+    duration: 4.2,
+    lines: {
+      start: [
+        'Tum sala khali gap raha hai! Puri ground mora, tu kaha bhaagibu?',
+        'Whistle baji gala, line re thaa! Aji mora din, sabu record bhangibi!',
+      ],
+      chase: [
+        'Tum sala khali gap raha hai! Mo speed dekhi bu? Bullet train bi piche rahiba!',
+        'Bada hero banuchu? Double time doud, natua aji principal office re live telecast!',
+        'Katha kam, doud besi—mo whistle sunile pahada bi thare!',
+      ],
+      gameover: [
+        'Tum sala khali gap raha hai! Kahithili na, mora samne gap chalibani!',
+      ],
+    },
   },
   john: {
-    start: [
-      'Raat mein ayo doubt solve kar dunga.',
-      'Class chhod ke kahan bhaag raha hai?',
-    ],
-    chase: [
-      'Raat mein ayo doubt solve kar dunga!',
-      'Ruk ja, tera physics doubt abhi clear karta hoon.',
-      'Derivation skip karke kidhar ja raha hai?',
-    ],
-    gameover: [
-      'Raat mein ayo doubt solve kar dunga — par pehle staff room chal.',
-    ],
+    tag: 'PHYSICS VOLLEY',
+    border: '#3b82f6',
+    duration: 3.1,
+    lines: {
+      start: [
+        'Raat mein ayo doubt solve kar dunga. Pehle F = ma samjha!',
+        'Class chhod ke kahan bhaag raha hai? Projectile motion check kar!',
+      ],
+      chase: [
+        'Raat mein ayo doubt solve kar dunga! d/dx (ln x) kya hai?',
+        'Derivation skip karke kidhar ja raha hai? Escape velocity cross karega?',
+        'Ruk ja, tera physics doubt abhi clear karta hoon!',
+      ],
+      gameover: [
+        'Raat mein ayo doubt solve kar dunga — par pehle staff room chal.',
+      ],
+    },
   },
   bomber: {
-    start: [
-      'Kone mein ayo.',
-      'Gate lock kar diya, ab kahan jayega?',
-    ],
-    chase: [
-      'Kone mein ayo!',
-      'Idhar aa, warden check chal raha hai.',
-      'ID card kouthi? Corridor re ruk!',
-    ],
-    gameover: [
-      'Kone mein ayo. Aaj tera final check hai.',
-    ],
-  },
-  doremon_bata: {
-    start: [
-      'Ee pila chida ho!',
-      'Lab table chhadi kuade jaichu?',
-    ],
-    chase: [
-      'Ee pila chida ho!',
-      'Chalk dust re bharidebi, ruk!',
-      'Beaker bhangiki palaijibu?',
-    ],
-    gameover: [
-      'Ee pila chida ho! Dhora padigalu na.',
-    ],
+    tag: 'BOMB DROP',
+    border: '#a855f7',
+    duration: 2.9,
+    lines: {
+      start: [
+        'Kone mein ayo. Gate lock kar diya, ab kahan jayega?',
+      ],
+      chase: [
+        'Kone mein ayo! Corridor mein bomb drop ho raha hai!',
+        'Idhar aa, warden check chal raha hai — sambhal ke!',
+      ],
+      gameover: [
+        'Kone mein ayo. Aaj tera final check hai.',
+      ],
+    },
   },
   bagha: {
-    start: [
-      'Bagha akhi ru kehi banchi paribeni.',
-      'Velocity check karuchi, doudile chalibani.',
-    ],
-    chase: [
-      'Bagha akhi ru kehi banchi paribeni!',
-      'Frame ru bahar jaibuni, dhari nebi.',
-      'Friction kam karibi, break lagaa!',
-    ],
-    gameover: [
-      'Bagha akhi ru kehi banchi paribeni.',
-    ],
+    tag: 'LASER EYES',
+    border: '#f59e0b',
+    duration: 2.9,
+    lines: {
+      start: [
+        'Bagha akhi ru kehi banchi paribeni. Laser lock activated!',
+      ],
+      chase: [
+        'Bagha akhi ru kehi banchi paribeni! Frame ru bahar jaibuni!',
+        'Mo laser beam dekhi bu? Side lane re bi dhari nebi!',
+      ],
+      gameover: [
+        'Bagha akhi ru kehi banchi paribeni.',
+      ],
+    },
+  },
+  doremon_bata: {
+    tag: 'DEADLY ORGANIC',
+    border: '#10b981',
+    duration: 3.2,
+    lines: {
+      start: [
+        'Ee pila chida ho! Benzene ring bhuligalu ki?',
+      ],
+      chase: [
+        'Ee pila chida ho! SN1 ya SN2—jawab de nahi ta chalk gas!',
+        'Reaction mechanism skip karibu? Lab re dhora padigalu!',
+      ],
+      gameover: [
+        'Ee pila chida ho! Dhora padigalu na.',
+      ],
+    },
   },
 };
 
-let dialogues = { ...FALLBACK_DIALOGUES };
+let dialogues = {};
 fetch('dialogues.json')
   .then(r => r.json())
   .then(d => {
-    if (!d || typeof d !== 'object') return;
-    const merged = { ...FALLBACK_DIALOGUES };
-    Object.keys(d).forEach((key) => {
-      merged[key] = { ...(FALLBACK_DIALOGUES[key] || {}), ...d[key] };
-    });
-    dialogues = merged;
+    if (d && typeof d === 'object') dialogues = d;
   })
   .catch(() => {});
 
@@ -179,27 +193,6 @@ function renderStaffPicker() {
 }
 
 renderStaffPicker();
-
-let dialogueTimer = 0;
-function showCallout(staff, eventKey = 'chase') {
-  const livePool = dialogues[staff.id] && dialogues[staff.id][eventKey];
-  const fallbackPool = FALLBACK_DIALOGUES[staff.id] && FALLBACK_DIALOGUES[staff.id][eventKey];
-  const pool = (Array.isArray(livePool) && livePool.length)
-    ? livePool
-    : (Array.isArray(fallbackPool) && fallbackPool.length ? fallbackPool : []);
-
-  const line = pool.length
-    ? pool[Math.floor(Math.random() * pool.length)]
-    : `${staff.name}: Stop right there!`;
-
-  dialogueName.textContent = staff.name;
-  dialogueText.textContent = line;
-  dialogueFace.src = staff.face;
-  dialogueFace.onerror = () => { dialogueFace.style.visibility = 'hidden'; };
-  dialogueFace.onload = () => { dialogueFace.style.visibility = 'visible'; };
-  dialogueBox.classList.remove('hidden');
-  dialogueTimer = 2.6;
-}
 
 // --- Three.js Setup (Grounded 3D + Lighting) ---
 const scene = new THREE.Scene();
@@ -564,8 +557,22 @@ chaser.add(chaserTorso, chaserCollar, chaserLegLPivot, chaserLegRPivot, chaserAr
 chaser.scale.setScalar(0.92);
 chaser.position.set(1.05, 0, 5.4);
 
+// Bagha Laser Eyes Beam (hidden unless active)
+const laserBeamMat = new THREE.MeshBasicMaterial({
+  color: 0xff1e42,
+  transparent: true,
+  opacity: 0.85,
+});
+const laserBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 8), laserBeamMat);
+laserBeam.rotation.x = Math.PI / 2;
+laserBeam.visible = false;
+scene.add(laserBeam);
+let laserTimer = 0;
+
 let chaserFollowX = 0;
 let chaserSurge = 0;
+let cameraShakeTimer = 0;
+let cameraShakePower = 0;
 
 function syncChaserToStaff(staff) {
   chaserCoatMat.color.setHex(staff.color);
@@ -587,6 +594,65 @@ function syncChaserToStaff(staff) {
 }
 
 syncChaserToStaff(pickStaff());
+
+// --- Bombs & Superpower Projectiles ---
+const bombs = [];
+
+function spawnBomberBomb(targetLaneX) {
+  const bomb = new THREE.Group();
+  const sphere = new THREE.Mesh(
+    new THREE.SphereGeometry(0.45, 14, 12),
+    stdMat(0x18181b, 0.35, 0.7)
+  );
+  sphere.castShadow = true;
+  const fuse = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 0.32, 6),
+    stdMat(0xfacc15, 0.4, 0.2)
+  );
+  fuse.position.y = 0.52;
+  const spark = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xff5500 })
+  );
+  spark.position.y = 0.7;
+  bomb.add(sphere, fuse, spark);
+  bomb.position.set(targetLaneX, 2.2, -62);
+  scene.add(bomb);
+  bombs.push({ mesh: bomb, vy: -4, exploded: false });
+}
+
+function triggerLaserSweep() {
+  laserTimer = 0.65;
+  laserBeam.visible = true;
+}
+
+// --- Callout Banner (No Pop-Up Question Bars) ---
+let dialogueTimer = 0;
+function showCallout(staff, eventKey = 'chase') {
+  const power = SUPERPOWERS[staff.id] || SUPERPOWERS.kata;
+  const jsonPool = dialogues[staff.id] && dialogues[staff.id][eventKey];
+  const powerPool = power.lines[eventKey] || power.lines.chase;
+  const pool = (Array.isArray(jsonPool) && jsonPool.length) ? jsonPool : powerPool;
+  const line = pool[Math.floor(Math.random() * pool.length)] || `${staff.name}: Stop right there!`;
+
+  dialogueName.textContent = `${staff.name} • ${power.tag}`;
+  dialogueText.textContent = line;
+  dialogueFace.src = staff.face;
+  dialogueFace.onerror = () => { dialogueFace.style.visibility = 'hidden'; };
+  dialogueFace.onload = () => { dialogueFace.style.visibility = 'visible'; };
+  dialogueBox.style.borderColor = power.border;
+  dialogueBox.classList.remove('hidden');
+  dialogueTimer = power.duration;
+
+  if (staff.id === 'kata' && isRunning) {
+    cameraShakeTimer = 0.28;
+    cameraShakePower = 0.24;
+  } else if (staff.id === 'bagha' && isRunning) {
+    triggerLaserSweep();
+  } else if (staff.id === 'bomber' && isRunning) {
+    spawnBomberBomb(lane * LANE_WIDTH);
+  }
+}
 
 // --- State ---
 let isRunning = false;
@@ -742,8 +808,15 @@ function createSchoolObstacle(kind, staff) {
 function resetGame() {
   obstacles.forEach(o => scene.remove(o));
   coinMeshes.forEach(c => scene.remove(c));
+  bombs.forEach(b => scene.remove(b.mesh));
   obstacles.length = 0;
   coinMeshes.length = 0;
+  bombs.length = 0;
+
+  laserTimer = 0;
+  laserBeam.visible = false;
+  cameraShakeTimer = 0;
+  camera.position.x = 0;
 
   lane = 0;
   targetX = 0;
@@ -783,6 +856,7 @@ function startGame() {
 function endGame() {
   if (!isRunning) return;
   isRunning = false;
+  laserBeam.visible = false;
   const caughtStaff = pickStaff();
   syncChaserToStaff(caughtStaff);
   chaser.position.set(player.position.x + 0.45, 0, player.position.z + 2.3);
@@ -911,6 +985,25 @@ function animate() {
   chaserFollowX = chaseTargetX;
   chaser.position.x = THREE.MathUtils.lerp(chaser.position.x, chaseTargetX, dt * 9);
 
+  if (cameraShakeTimer > 0) {
+    cameraShakeTimer -= dt;
+    camera.position.x = (Math.random() - 0.5) * cameraShakePower;
+  } else {
+    camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, dt * 10);
+  }
+
+  if (laserTimer > 0) {
+    laserTimer -= dt;
+    const startPos = new THREE.Vector3(chaser.position.x, 2.35, chaser.position.z - 0.2);
+    const endPos = new THREE.Vector3(player.position.x, player.position.y + 1.6, player.position.z);
+    const dist = startPos.distanceTo(endPos);
+    laserBeam.scale.set(1, Math.max(0.1, dist), 1);
+    laserBeam.position.copy(startPos).lerp(endPos, 0.5);
+    laserBeam.lookAt(endPos);
+    laserBeam.rotateX(Math.PI / 2);
+    if (laserTimer <= 0) laserBeam.visible = false;
+  }
+
   if (isRunning) {
     speed = Math.min(44, speed + dt * 0.45);
     roadTex.offset.y -= (speed * dt) / 10;
@@ -954,8 +1047,9 @@ function animate() {
 
     calloutCooldown -= dt;
     if (calloutCooldown <= 0) {
-      showCallout(pickStaff(), 'chase');
-      calloutCooldown = 6 + Math.random() * 4;
+      const nextStaff = pickStaff();
+      showCallout(nextStaff, 'chase');
+      calloutCooldown = nextStaff.id === 'kata' ? 4.2 + Math.random() * 2.2 : 6 + Math.random() * 4;
     }
 
     spawnTimer -= dt;
@@ -976,6 +1070,29 @@ function animate() {
       if (p.position.z > 20) {
         scene.remove(p);
         sceneryProps.splice(i, 1);
+      }
+    }
+
+    for (let i = bombs.length - 1; i >= 0; i--) {
+      const b = bombs[i];
+      b.mesh.position.z += (speed + 6) * dt;
+      b.vy -= 18 * dt;
+      b.mesh.position.y = Math.max(0.45, b.mesh.position.y + b.vy * dt);
+      b.mesh.rotation.x += dt * 7;
+
+      const hitZ = Math.abs(b.mesh.position.z - player.position.z) < 1.1;
+      const hitX = Math.abs(b.mesh.position.x - player.position.x) < 1.05;
+      const hitY = player.position.y < 1.35;
+      if (hitZ && hitX && hitY) {
+        cameraShakeTimer = 0.35;
+        cameraShakePower = 0.35;
+        endGame();
+        break;
+      }
+
+      if (b.mesh.position.z > 14) {
+        scene.remove(b.mesh);
+        bombs.splice(i, 1);
       }
     }
 
