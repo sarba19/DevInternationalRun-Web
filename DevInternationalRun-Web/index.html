@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Dev International Run</title>
 
   <!-- PWA Manifest & Theme -->
@@ -16,39 +16,82 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <canvas id="game-canvas"></canvas>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
 
-  <!-- HUD -->
-  <div id="hud" class="hidden">
-    <div>Score: <span id="score-val">0</span></div>
-    <div>Coins: <span id="coins-val">0</span></div>
-    <div>Best: <span id="best-val">0</span></div>
-  </div>
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="stat-pill">
+          <span class="label">SCORE</span>
+          <span id="score-val">0</span>
+        </div>
+        <div class="stat-pill coins">
+          <span class="label">COINS</span>
+          <span id="coins-val">0</span>
+        </div>
+        <div class="stat-pill best">
+          <span class="label">BEST</span>
+          <span id="best-val">0</span>
+        </div>
+      </div>
 
-  <!-- Dialogue Banner -->
-  <div id="dialogue-box" class="hidden" aria-live="polite">
-    <img id="dialogue-face" alt="" />
-    <div>
-      <div id="dialogue-name"></div>
-      <div id="dialogue-text"></div>
+      <div id="question-bar" class="hidden">
+        <span class="q-tag">POP QUIZ</span>
+        <span id="question-text"></span>
+        <span class="q-move">DODGE</span>
+      </div>
+
+      <!-- Dialogue Banner -->
+      <div id="dialogue-box" class="hidden" aria-live="polite">
+        <img id="dialogue-face" alt="" />
+        <div>
+          <div id="dialogue-name"></div>
+          <div id="dialogue-text"></div>
+        </div>
+      </div>
     </div>
-  </div>
 
-  <!-- Start Screen -->
-  <div id="start-screen">
-    <h1>Dev International Run</h1>
-    <div id="staff-grid"></div>
-    <button id="play-btn" type="button">Play</button>
-  </div>
+    <!-- Start Screen -->
+    <div id="start-screen" class="overlay">
+      <div class="title-card">
+        <span class="badge">CAMPUS RUNNER</span>
+        <h1>Dev International <span>Run</span></h1>
+        <p class="subtitle">Dodge obstacles, grab coins, outrun the staff.</p>
 
-  <!-- Game Over Screen -->
-  <div id="gameover-screen" class="hidden">
-    <h2>Game Over</h2>
-    <div>Score: <span id="final-score">0</span></div>
-    <div>Coins: <span id="final-coins">0</span></div>
-    <div>Best: <span id="final-best">0</span></div>
-    <button id="retry-btn" type="button">Retry</button>
-    <button id="menu-btn" type="button">Menu</button>
+        <div class="staff-picker">
+          <div class="staff-title">Choose Chaser</div>
+          <div id="staff-grid" class="staff-grid"></div>
+        </div>
+
+        <button id="play-btn" class="primary-btn" type="button">PLAY</button>
+        <p class="controls-hint">Swipe left/right to switch lanes, up to jump, down to slide.</p>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="overlay hidden">
+      <div class="title-card">
+        <span class="badge danger">CAUGHT</span>
+        <h2>Game Over</h2>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <span class="label">SCORE</span>
+            <span id="final-score">0</span>
+          </div>
+          <div class="summary-item">
+            <span class="label">COINS</span>
+            <span id="final-coins">0</span>
+          </div>
+          <div class="summary-item">
+            <span class="label">BEST</span>
+            <span id="final-best">0</span>
+          </div>
+        </div>
+        <button id="retry-btn" class="primary-btn" type="button">RETRY</button>
+        <button id="menu-btn" class="secondary-btn" type="button">MENU</button>
+      </div>
+    </div>
   </div>
 
   <script type="importmap">
