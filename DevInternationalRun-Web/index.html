@@ -18,32 +18,37 @@
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- Top HUD -->
-  <div id="hud">
-    <div id="score">Score: 0</div>
-    <div id="coins">Coins: 0</div>
-    <div id="speed">Speed: 1.0x</div>
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div>Score: <span id="score-val">0</span></div>
+    <div>Coins: <span id="coins-val">0</span></div>
+    <div>Best: <span id="best-val">0</span></div>
   </div>
 
-  <!-- Teacher Dialogue Overlay -->
-  <div id="dialogue-box" aria-live="polite">
-    <div id="dialogue-tag"></div>
-    <div id="dialogue-text"></div>
+  <!-- Dialogue Banner -->
+  <div id="dialogue-box" class="hidden" aria-live="polite">
+    <img id="dialogue-face" alt="" />
+    <div>
+      <div id="dialogue-name"></div>
+      <div id="dialogue-text"></div>
+    </div>
   </div>
 
-  <!-- Start / Character Select Screen -->
+  <!-- Start Screen -->
   <div id="start-screen">
     <h1>Dev International Run</h1>
-    <p>Choose your runner / mode and dodge campus chaos.</p>
     <div id="staff-grid"></div>
-    <button id="start-btn" type="button">Start Run</button>
+    <button id="play-btn" type="button">Play</button>
   </div>
 
   <!-- Game Over Screen -->
-  <div id="gameover-screen" hidden>
-    <h2>Run Over</h2>
-    <p id="final-score">Score: 0</p>
-    <button id="restart-btn" type="button">Run Again</button>
+  <div id="gameover-screen" class="hidden">
+    <h2>Game Over</h2>
+    <div>Score: <span id="final-score">0</span></div>
+    <div>Coins: <span id="final-coins">0</span></div>
+    <div>Best: <span id="final-best">0</span></div>
+    <button id="retry-btn" type="button">Retry</button>
+    <button id="menu-btn" type="button">Menu</button>
   </div>
 
   <script type="importmap">
