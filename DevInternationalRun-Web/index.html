@@ -18,7 +18,33 @@
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- Keep your existing HUD, start-screen, staff-grid, dialogue-box, and gameover-screen elements here -->
+  <!-- Top HUD -->
+  <div id="hud">
+    <div id="score">Score: 0</div>
+    <div id="coins">Coins: 0</div>
+    <div id="speed">Speed: 1.0x</div>
+  </div>
+
+  <!-- Teacher Dialogue Overlay -->
+  <div id="dialogue-box" aria-live="polite">
+    <div id="dialogue-tag"></div>
+    <div id="dialogue-text"></div>
+  </div>
+
+  <!-- Start / Character Select Screen -->
+  <div id="start-screen">
+    <h1>Dev International Run</h1>
+    <p>Choose your runner / mode and dodge campus chaos.</p>
+    <div id="staff-grid"></div>
+    <button id="start-btn" type="button">Start Run</button>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="gameover-screen" hidden>
+    <h2>Run Over</h2>
+    <p id="final-score">Score: 0</p>
+    <button id="restart-btn" type="button">Run Again</button>
+  </div>
 
   <script type="module" src="game.js"></script>
   <script>
