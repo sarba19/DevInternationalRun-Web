@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // --- DOM Elements ---
 const canvas = document.getElementById('game-canvas');
@@ -192,8 +192,6 @@ function renderStaffPicker() {
   });
 }
 
-renderStaffPicker();
-
 // --- Three.js Setup (Grounded 3D + Lighting) ---
 const scene = new THREE.Scene();
 const skyFallbackColor = new THREE.Color(0x6fb4ff);
@@ -218,15 +216,6 @@ if (renderer) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-
-  canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    isRunning = false;
-  });
-
-  canvas.addEventListener('webglcontextrestored', () => {
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
 }
 
 // Equirectangular Sky & Environment Map
@@ -352,7 +341,7 @@ scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff4de, 1.75);
 sun.position.set(18, 30, 16);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.near = 2;
 sun.shadow.camera.far = 110;
 sun.shadow.camera.left = -30;
@@ -542,6 +531,7 @@ const chaserHeadSphere = new THREE.Mesh(
 chaserHeadSphere.castShadow = true;
 
 const chaserFaceTexLoader = new THREE.TextureLoader();
+const faceTextureCache = new Map();
 const chaserFaceMat = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide });
 const chaserBadge = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), chaserFaceMat);
 chaserBadge.position.set(0, 0.02, 0.37);
@@ -570,16 +560,24 @@ scene.add(laserBeam);
 let laserTimer = 0;
 
 let chaserFollowX = 0;
-let chaserSurge = 0;
 let cameraShakeTimer = 0;
 let cameraShakePower = 0;
 
 function syncChaserToStaff(staff) {
   chaserCoatMat.color.setHex(staff.color);
+  if (faceTextureCache.has(staff.id)) {
+    chaserFaceMat.map = faceTextureCache.get(staff.id);
+    chaserFaceMat.needsUpdate = true;
+    chaserBadge.visible = true;
+    chaserRing.visible = true;
+    return;
+  }
+
   chaserFaceTexLoader.load(
     staff.face,
     (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
+      faceTextureCache.set(staff.id, tex);
       chaserFaceMat.map = tex;
       chaserFaceMat.needsUpdate = true;
       chaserBadge.visible = true;
@@ -592,8 +590,6 @@ function syncChaserToStaff(staff) {
     }
   );
 }
-
-syncChaserToStaff(pickStaff());
 
 // --- Bombs & Superpower Projectiles ---
 const bombs = [];
@@ -626,7 +622,7 @@ function triggerLaserSweep() {
   laserBeam.visible = true;
 }
 
-// --- Callout Banner (No Pop-Up Question Bars) ---
+// --- Callout Banner ---
 let dialogueTimer = 0;
 function showCallout(staff, eventKey = 'chase') {
   const power = SUPERPOWERS[staff.id] || SUPERPOWERS.kata;
@@ -667,6 +663,20 @@ let coins = 0;
 let spawnTimer = 0;
 let sceneryTimer = 0;
 let calloutCooldown = 5;
+
+if (renderer) {
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    isRunning = false;
+  });
+
+  canvas.addEventListener('webglcontextrestored', () => {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+renderStaffPicker();
+syncChaserToStaff(pickStaff());
 
 const obstacles = [];
 const coinMeshes = [];
@@ -736,7 +746,7 @@ for (let z = -6; z >= -94; z -= 14) {
   });
 }
 
-// --- School Obstacle Builders (No UI Pop-ups) ---
+// --- School Obstacle Builders ---
 function createSchoolObstacle(kind, staff) {
   const group = new THREE.Group();
   let minY = 0;
@@ -823,7 +833,6 @@ function resetGame() {
   player.position.set(0, 0, 0);
   player.scale.set(1, 1, 1);
   chaserFollowX = 0;
-  chaserSurge = 0;
   chaser.position.set(1.05, 0, 5.4);
   yVel = 0;
   isJumping = false;
@@ -886,264 +895,3 @@ function spawnWave() {
   const chosenLane = Math.floor(Math.random() * 3) - 1;
   const staff = pickStaff();
   const kind = OBSTACLE_KINDS[Math.floor(Math.random() * OBSTACLE_KINDS.length)];
-
-  const obs = createSchoolObstacle(kind, staff);
-  obs.position.set(chosenLane * LANE_WIDTH, 0, -74);
-  scene.add(obs);
-  obstacles.push(obs);
-
-  const coinLane = (chosenLane + 1) > 1 ? -1 : chosenLane + 1;
-  for (let i = 0; i < 3; i++) {
-    const coin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.45, 0.16, 16),
-      stdMat(0xfacc15, 0.22, 0.85)
-    );
-    coin.rotation.x = Math.PI / 2;
-    coin.position.set(coinLane * LANE_WIDTH, 1.1, -69 - i * 2.6);
-    coin.castShadow = true;
-    scene.add(coin);
-    coinMeshes.push(coin);
-  }
-}
-
-// --- Controls (Keyboard + Touch Swipe) ---
-function moveLane(dir) {
-  if (!isRunning) return;
-  lane = Math.max(-1, Math.min(1, lane + dir));
-  targetX = lane * LANE_WIDTH;
-}
-
-function jump() {
-  if (!isRunning || isJumping) return;
-  isJumping = true;
-  yVel = 13.8;
-  slideTimer = 0;
-  player.scale.set(0.9, 1.15, 0.9);
-  playAnim(['HumanArmature|Man_Jump', 'Man_Jump'], true);
-}
-
-function slide() {
-  if (!isRunning || slideTimer > 0) return;
-  slideTimer = 0.65;
-  if (isJumping) yVel = -18;
-  player.scale.set(1.15, 0.55, 1.15);
-}
-
-window.addEventListener('keydown', e => {
-  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLane(-1);
-  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveLane(1);
-  if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') jump();
-  if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') slide();
-});
-
-let touchStartX = 0, touchStartY = 0;
-canvas.addEventListener('touchstart', e => {
-  touchStartX = e.touches[0].clientX;
-  touchStartY = e.touches[0].clientY;
-}, { passive: true });
-
-canvas.addEventListener('touchend', e => {
-  const dx = e.changedTouches[0].clientX - touchStartX;
-  const dy = e.changedTouches[0].clientY - touchStartY;
-  if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 28) {
-    moveLane(dx > 0 ? 1 : -1);
-  } else if (Math.abs(dy) > 28) {
-    if (dy < 0) jump();
-    else slide();
-  }
-}, { passive: true });
-
-playBtn.addEventListener('click', startGame);
-retryBtn.addEventListener('click', startGame);
-
-menuBtn?.addEventListener('click', () => {
-  resetGame();
-  renderStaffPicker();
-  syncChaserToStaff(pickStaff());
-  gameoverScreen.classList.add('hidden');
-  startScreen.classList.remove('hidden');
-});
-
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  if (renderer) renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
-// --- Main Loop ---
-const clock = new THREE.Clock();
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  if (mixer) mixer.update(dt);
-
-  if (scene.background && scene.background.isTexture && 'backgroundRotation' in scene) {
-    scene.backgroundRotation.y = (scene.backgroundRotation.y || 0) + (isRunning ? dt * 0.015 : 0);
-  }
-
-  const chaseTargetX = THREE.MathUtils.lerp(chaserFollowX, player.position.x + 1.05, Math.min(1, dt * 6.5));
-  chaserFollowX = chaseTargetX;
-  chaser.position.x = THREE.MathUtils.lerp(chaser.position.x, chaseTargetX, dt * 9);
-
-  if (cameraShakeTimer > 0) {
-    cameraShakeTimer -= dt;
-    camera.position.x = (Math.random() - 0.5) * cameraShakePower;
-  } else {
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, dt * 10);
-  }
-
-  if (laserTimer > 0) {
-    laserTimer -= dt;
-    const startPos = new THREE.Vector3(chaser.position.x, 2.35, chaser.position.z - 0.2);
-    const endPos = new THREE.Vector3(player.position.x, player.position.y + 1.6, player.position.z);
-    const dist = startPos.distanceTo(endPos);
-    laserBeam.scale.set(1, Math.max(0.1, dist), 1);
-    laserBeam.position.copy(startPos).lerp(endPos, 0.5);
-    laserBeam.lookAt(endPos);
-    laserBeam.rotateX(Math.PI / 2);
-    if (laserTimer <= 0) laserBeam.visible = false;
-  }
-
-  if (isRunning) {
-    speed = Math.min(44, speed + dt * 0.45);
-    roadTex.offset.y -= (speed * dt) / 10;
-    score += dt * speed * 0.6;
-    scoreVal.textContent = Math.floor(score);
-
-    player.position.x = THREE.MathUtils.lerp(player.position.x, targetX, dt * 14);
-    player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, (player.position.x - targetX) * 0.12, dt * 12);
-
-    if (isJumping) {
-      player.position.y += yVel * dt;
-      yVel -= 34 * dt;
-      if (player.position.y <= 0) {
-        player.position.y = 0;
-        isJumping = false;
-        yVel = 0;
-        player.scale.set(1, 1, 1);
-        if (isRunning) playAnim(['HumanArmature|Man_Run', 'Man_Run']);
-      }
-    }
-
-    if (slideTimer > 0) {
-      slideTimer -= dt;
-      if (slideTimer <= 0 && !isJumping) player.scale.set(1, 1, 1);
-    }
-
-    const stride = Math.sin(clock.elapsedTime * 13);
-    chaserSurge = THREE.MathUtils.lerp(chaserSurge, Math.sin(clock.elapsedTime * 2.2) * 0.45, dt * 2);
-    chaser.position.z = 5.4 - chaserSurge;
-    chaser.position.y = Math.abs(stride) * 0.18;
-    chaser.rotation.z = stride * 0.05;
-    chaserLegLPivot.rotation.x = stride * 0.72;
-    chaserLegRPivot.rotation.x = -stride * 0.72;
-    chaserArmLPivot.rotation.x = -stride * 0.6;
-    chaserArmRPivot.rotation.x = stride * 0.6;
-
-    if (dialogueTimer > 0) {
-      dialogueTimer -= dt;
-      if (dialogueTimer <= 0) dialogueBox.classList.add('hidden');
-    }
-
-    calloutCooldown -= dt;
-    if (calloutCooldown <= 0) {
-      const nextStaff = pickStaff();
-      showCallout(nextStaff, 'chase');
-      calloutCooldown = nextStaff.id === 'kata' ? 4.2 + Math.random() * 2.2 : 6 + Math.random() * 4;
-    }
-
-    spawnTimer -= dt;
-    if (spawnTimer <= 0) {
-      spawnWave();
-      spawnTimer = Math.max(0.9, 1.65 - speed * 0.015);
-    }
-
-    sceneryTimer -= dt;
-    if (sceneryTimer <= 0) {
-      spawnSceneryRow();
-      sceneryTimer = 0.55;
-    }
-
-    for (let i = sceneryProps.length - 1; i >= 0; i--) {
-      const p = sceneryProps[i];
-      p.position.z += speed * dt;
-      if (p.position.z > 20) {
-        scene.remove(p);
-        sceneryProps.splice(i, 1);
-      }
-    }
-
-    for (let i = bombs.length - 1; i >= 0; i--) {
-      const b = bombs[i];
-      b.mesh.position.z += (speed + 6) * dt;
-      b.vy -= 18 * dt;
-      b.mesh.position.y = Math.max(0.45, b.mesh.position.y + b.vy * dt);
-      b.mesh.rotation.x += dt * 7;
-
-      const hitZ = Math.abs(b.mesh.position.z - player.position.z) < 1.1;
-      const hitX = Math.abs(b.mesh.position.x - player.position.x) < 1.05;
-      const hitY = player.position.y < 1.35;
-      if (hitZ && hitX && hitY) {
-        cameraShakeTimer = 0.35;
-        cameraShakePower = 0.35;
-        endGame();
-        break;
-      }
-
-      if (b.mesh.position.z > 14) {
-        scene.remove(b.mesh);
-        bombs.splice(i, 1);
-      }
-    }
-
-    const playerBottom = player.position.y;
-    const playerTop = player.position.y + (slideTimer > 0 ? 1.45 : 3.0);
-
-    for (let i = obstacles.length - 1; i >= 0; i--) {
-      const o = obstacles[i];
-      o.position.z += speed * dt;
-      const { minY, maxY } = o.userData;
-      const hitZ = Math.abs(o.position.z - player.position.z) < 1.1;
-      const hitX = Math.abs(o.position.x - player.position.x) < 1.1;
-      const hitY = playerTop > minY && playerBottom < maxY;
-
-      if (hitZ && hitX && hitY) {
-        endGame();
-        break;
-      }
-      if (o.position.z > 14) {
-        scene.remove(o);
-        obstacles.splice(i, 1);
-      }
-    }
-
-    for (let i = coinMeshes.length - 1; i >= 0; i--) {
-      const c = coinMeshes[i];
-      c.position.z += speed * dt;
-      c.rotation.z += dt * 4;
-      if (Math.abs(c.position.z - player.position.z) < 1.1 &&
-          Math.abs(c.position.x - player.position.x) < 1.0 &&
-          player.position.y < 2.2) {
-        coins += 1;
-        coinsVal.textContent = coins;
-        scene.remove(c);
-        coinMeshes.splice(i, 1);
-        continue;
-      }
-      if (c.position.z > 14) {
-        scene.remove(c);
-        coinMeshes.splice(i, 1);
-      }
-    }
-  } else {
-    chaser.position.y = 0;
-    chaser.rotation.z = 0;
-    chaserLegLPivot.rotation.x = 0;
-    chaserLegRPivot.rotation.x = 0;
-    chaserArmLPivot.rotation.x = 0;
-    chaserArmRPivot.rotation.x = 0;
-  }
-
-  if (renderer) renderer.render(scene, camera);
-}
-animate();
