@@ -47,8 +47,9 @@ html, body {
 
 .hud-top {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .stat-pill {
@@ -57,10 +58,10 @@ html, body {
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   border-radius: 14px;
-  padding: 8px 14px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
-  min-width: 82px;
+  min-width: 76px;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
 }
 
@@ -78,6 +79,19 @@ html, body {
   font-size: 20px;
   font-weight: 900;
   line-height: 1.1;
+}
+
+.hud-mute-btn {
+  pointer-events: auto;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  background: rgba(18, 22, 36, 0.86);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 /* 12th Question Banner */
@@ -168,16 +182,19 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow-y: auto;
   background: linear-gradient(180deg, rgba(14, 18, 30, 0.45), rgba(14, 18, 30, 0.85));
-  padding: 20px;
+  padding: 16px;
 }
 
 .title-card {
-  width: min(94%, 420px);
-  background: rgba(20, 26, 44, 0.92);
+  width: min(96%, 430px);
+  max-height: 94dvh;
+  overflow-y: auto;
+  background: rgba(20, 26, 44, 0.95);
   border: 3px solid #fff;
   border-radius: 24px;
-  padding: 28px 22px;
+  padding: 22px 18px;
   text-align: center;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
@@ -191,7 +208,7 @@ html, body {
   font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.1em;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .badge.danger {
@@ -199,7 +216,7 @@ html, body {
 }
 
 h1 {
-  font-size: 30px;
+  font-size: 28px;
   line-height: 1.05;
   font-weight: 900;
   letter-spacing: -0.02em;
@@ -208,7 +225,7 @@ h1 {
 h1 span {
   display: block;
   color: #ffd166;
-  font-size: 38px;
+  font-size: 36px;
   text-shadow: 0 4px 0 #8c5a00;
 }
 
@@ -220,15 +237,15 @@ h2 {
 }
 
 .subtitle {
-  margin-top: 8px;
+  margin-top: 6px;
   color: #cbd5e1;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .primary-btn {
   width: 100%;
-  padding: 15px 20px;
+  padding: 14px 20px;
   border: 3px solid #141824;
   border-radius: 16px;
   background: #ffd166;
@@ -265,7 +282,7 @@ h2 {
 }
 
 .controls-hint {
-  margin-top: 12px;
+  margin-top: 10px;
   font-size: 12px;
   color: #94a3b8;
   font-weight: 600;
@@ -300,23 +317,26 @@ h2 {
 
 /* Teacher Picker Dashboard */
 .staff-picker {
-  margin: 12px 0 16px;
+  margin: 12px 0;
   text-align: left;
 }
 
 .staff-title {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.staff-picker .staff-title {
   margin-bottom: 8px;
 }
 
 .staff-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 7px;
 }
 
 .staff-card {
@@ -324,14 +344,14 @@ h2 {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 8px 6px;
+  gap: 4px;
+  padding: 7px 5px;
   border-radius: 12px;
   border: 2px solid rgba(255, 255, 255, 0.18);
   background: rgba(15, 23, 42, 0.72);
   color: #f8fafc;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
   cursor: pointer;
   transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
 }
@@ -348,22 +368,87 @@ h2 {
 }
 
 .staff-card img {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 999px;
   object-fit: cover;
   background: rgba(255, 255, 255, 0.08);
 }
 
 .staff-all-badge {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 999px;
   display: grid;
   place-items: center;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 900;
   background: rgba(250, 204, 21, 0.18);
   color: #facc15;
   border: 1px solid rgba(250, 204, 21, 0.45);
+}
+
+/* Coin Upgrades Shop */
+.shop-section {
+  margin: 12px 0 14px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 2px solid #ffd166;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  text-align: left;
+}
+
+.shop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.wallet-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 209, 102, 0.18);
+  border: 1.5px solid #ffd166;
+  color: #ffd166;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.shop-btn {
+  min-height: 58px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 2px solid #ffd166;
+  background: #1e293b;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #8c5a00;
+  transition: transform 0.08s ease;
+}
+
+.shop-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #8c5a00;
+}
+
+.shop-btn:disabled {
+  opacity: 0.6;
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(30, 41, 59, 0.65);
+  color: #cbd5e1;
+  box-shadow: none;
+  cursor: not-allowed;
 }
