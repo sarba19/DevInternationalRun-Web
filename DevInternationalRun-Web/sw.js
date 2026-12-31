@@ -1,4 +1,4 @@
-const CACHE_NAME = 'devrun-v2';
+const CACHE_NAME = 'devrun-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
