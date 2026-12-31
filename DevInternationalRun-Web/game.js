@@ -35,6 +35,22 @@ function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
 }
 
+// --- Background Music (BGM) ---
+const bgmAudio = new Audio('./assets/Sunlit_Pavement.mp3');
+bgmAudio.loop = true;
+bgmAudio.volume = 0.35;
+bgmAudio.preload = 'auto';
+let bgmMuted = false;
+
+function startBgm() {
+  if (bgmMuted) return;
+  bgmAudio.play().catch(() => {});
+}
+
+function duckBgm(ducked) {
+  bgmAudio.volume = ducked ? 0.12 : 0.35;
+}
+
 // --- Superpowers & Dialogue Data ---
 const SUPERPOWERS = {
   kata: {
@@ -859,12 +875,15 @@ function startGame() {
   gameoverScreen.classList.add('hidden');
   hud.classList.remove('hidden');
   playAnim(['HumanArmature|Man_Run', 'Man_Run']);
+  duckBgm(false);
+  startBgm();
   showCallout(activeStaff, 'start');
 }
 
 function endGame() {
   if (!isRunning) return;
   isRunning = false;
+  duckBgm(true);
   laserBeam.visible = false;
   const caughtStaff = pickStaff();
   syncChaserToStaff(caughtStaff);
@@ -918,12 +937,14 @@ function spawnWave() {
 // --- Controls (Keyboard + Touch Swipe) ---
 function moveLane(dir) {
   if (!isRunning) return;
+  startBgm();
   lane = Math.max(-1, Math.min(1, lane + dir));
   targetX = lane * LANE_WIDTH;
 }
 
 function jump() {
   if (!isRunning || isJumping) return;
+  startBgm();
   isJumping = true;
   yVel = 13.8;
   slideTimer = 0;
@@ -933,6 +954,7 @@ function jump() {
 
 function slide() {
   if (!isRunning || slideTimer > 0) return;
+  startBgm();
   slideTimer = 0.65;
   if (isJumping) yVel = -18;
   player.scale.set(1.15, 0.55, 1.15);
@@ -966,6 +988,8 @@ playBtn.addEventListener('click', startGame);
 retryBtn.addEventListener('click', startGame);
 
 menuBtn?.addEventListener('click', () => {
+  bgmAudio.pause();
+  bgmAudio.currentTime = 0;
   resetGame();
   renderStaffPicker();
   syncChaserToStaff(pickStaff());
@@ -987,6 +1011,7 @@ const _laserEnd = new THREE.Vector3();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
   if (mixer) mixer.update(dt);
 
   if (scene.background && scene.background.isTexture && 'backgroundRotation' in scene) {
@@ -996,6 +1021,19 @@ function animate() {
   const chaseTargetX = THREE.MathUtils.lerp(chaserFollowX, player.position.x + 1.05, Math.min(1, dt * 6.5));
   chaserFollowX = chaseTargetX;
   chaser.position.x = THREE.MathUtils.lerp(chaser.position.x, chaseTargetX, dt * 9);
+
+  if (isRunning) {
+    const swing = Math.sin(elapsed * 14) * 0.65;
+    chaserLegLPivot.rotation.x = swing;
+    chaserLegRPivot.rotation.x = -swing;
+    chaserArmLPivot.rotation.x = -swing * 0.8;
+    chaserArmRPivot.rotation.x = swing * 0.8;
+  } else {
+    chaserLegLPivot.rotation.x = 0;
+    chaserLegRPivot.rotation.x = 0;
+    chaserArmLPivot.rotation.x = 0;
+    chaserArmRPivot.rotation.x = 0;
+  }
 
   if (cameraShakeTimer > 0) {
     cameraShakeTimer -= dt;
@@ -1035,30 +1073,22 @@ function animate() {
       yVel -= 34 * dt;
       if (player.position.y <= 0) {
         player.position.y = 0;
-        isJumping = false;
         yVel = 0;
+        isJumping = false;
         player.scale.set(1, 1, 1);
-        if (isRunning) playAnim(['HumanArmature|Man_Run', 'Man_Run']);
+        playAnim(['HumanArmature|Man_Run', 'Man_Run']);
       }
     }
 
     if (slideTimer > 0) {
       slideTimer -= dt;
-      if (slideTimer <= 0 && !isJumping) player.scale.set(1, 1, 1);
+      if (slideTimer <= 0) {
+        player.scale.set(1, 1, 1);
+      }
     }
 
-    const stride = Math.sin(clock.elapsedTime * 15);
-    chaserLegLPivot.rotation.x = stride * 0.72;
-    chaserLegRPivot.rotation.x = -stride * 0.72;
-    chaserArmLPivot.rotation.x = -stride * 0.62;
-    chaserArmRPivot.rotation.x = stride * 0.62;
-    chaser.position.y = Math.abs(stride) * 0.14;
-
-    calloutCooldown -= dt;
-    if (calloutCooldown <= 0) {
-      showCallout(pickStaff(), 'chase');
-      calloutCooldown = 6.5 + Math.random() * 4.5;
-    }
+    const playerMinY = player.position.y;
+    const playerMaxY = player.position.y + (slideTimer > 0 ? 1.55 : 2.9);
 
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
@@ -1069,36 +1099,38 @@ function animate() {
     sceneryTimer -= dt;
     if (sceneryTimer <= 0) {
       spawnSceneryRow();
-      sceneryTimer = 0.65;
+      sceneryTimer = 0.55;
+    }
+
+    calloutCooldown -= dt;
+    if (calloutCooldown <= 0) {
+      const nextStaff = pickStaff();
+      syncChaserToStaff(nextStaff);
+      showCallout(nextStaff, 'chase');
+      calloutCooldown = 5 + Math.random() * 4;
     }
 
     for (let i = sceneryProps.length - 1; i >= 0; i--) {
       const prop = sceneryProps[i];
       prop.position.z += speed * dt;
-      if (prop.position.z > 20) {
+      if (prop.position.z > 18) {
         scene.remove(prop);
         sceneryProps.splice(i, 1);
       }
     }
 
-    const playerMinY = player.position.y;
-    const playerMaxY = player.position.y + (slideTimer > 0 ? 1.1 : 2.6);
-
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const obs = obstacles[i];
       obs.position.z += speed * dt;
-
-      if (Math.abs(obs.position.z - player.position.z) < 1.15) {
-        if (Math.abs(obs.position.x - player.position.x) < 1.15) {
-          const { minY, maxY } = obs.userData;
-          if (playerMaxY > minY + 0.1 && playerMinY < maxY - 0.1) {
-            endGame();
-            break;
-          }
+      const dx = Math.abs(obs.position.x - player.position.x);
+      const dz = Math.abs(obs.position.z - player.position.z);
+      if (dx < 1.15 && dz < 0.95) {
+        const { minY, maxY } = obs.userData;
+        if (playerMaxY > minY && playerMinY < maxY) {
+          endGame();
         }
       }
-
-      if (obs.position.z > 18) {
+      if (obs.position.z > 14) {
         scene.remove(obs);
         obstacles.splice(i, 1);
       }
@@ -1107,21 +1139,18 @@ function animate() {
     for (let i = coinMeshes.length - 1; i >= 0; i--) {
       const coin = coinMeshes[i];
       coin.position.z += speed * dt;
-      coin.rotation.z += dt * 4.2;
-
-      if (
-        Math.abs(coin.position.z - player.position.z) < 1.35 &&
-        Math.abs(coin.position.x - player.position.x) < 1.25 &&
-        Math.abs(coin.position.y - (player.position.y + 1.2)) < 1.35
-      ) {
+      coin.rotation.z += dt * 4.5;
+      const dx = Math.abs(coin.position.x - player.position.x);
+      const dz = Math.abs(coin.position.z - player.position.z);
+      const dy = Math.abs(coin.position.y - (player.position.y + 1.1));
+      if (dx < 1.25 && dz < 1.25 && dy < 1.5) {
         coins += 1;
         coinsVal.textContent = coins;
         scene.remove(coin);
         coinMeshes.splice(i, 1);
         continue;
       }
-
-      if (coin.position.z > 18) {
+      if (coin.position.z > 14) {
         scene.remove(coin);
         coinMeshes.splice(i, 1);
       }
@@ -1129,29 +1158,26 @@ function animate() {
 
     for (let i = bombs.length - 1; i >= 0; i--) {
       const b = bombs[i];
-      b.mesh.position.z += speed * dt * 1.18;
-      b.vy -= 14 * dt;
-      b.mesh.position.y = Math.max(0.45, b.mesh.position.y + b.vy * dt);
-
-      if (
-        Math.abs(b.mesh.position.z - player.position.z) < 1.2 &&
-        Math.abs(b.mesh.position.x - player.position.x) < 1.1 &&
-        player.position.y < 1.2
-      ) {
-        endGame();
-        break;
+      b.mesh.position.z += speed * 1.15 * dt;
+      b.vy -= 18 * dt;
+      b.mesh.position.y += b.vy * dt;
+      if (b.mesh.position.y < 0.45) {
+        b.mesh.position.y = 0.45;
+        b.vy = Math.abs(b.vy) * 0.45;
       }
-
-      if (b.mesh.position.z > 18) {
+      const dx = Math.abs(b.mesh.position.x - player.position.x);
+      const dz = Math.abs(b.mesh.position.z - player.position.z);
+      if (dx < 1.0 && dz < 1.0 && player.position.y < 1.4) {
+        endGame();
+      }
+      if (b.mesh.position.z > 14) {
         scene.remove(b.mesh);
         bombs.splice(i, 1);
       }
     }
   }
 
-  if (renderer) {
-    renderer.render(scene, camera);
-  }
+  if (renderer) renderer.render(scene, camera);
 }
 
 animate();
