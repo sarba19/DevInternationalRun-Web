@@ -9,6 +9,7 @@ const gameoverScreen = document.getElementById('gameover-screen');
 const playBtn = document.getElementById('play-btn');
 const retryBtn = document.getElementById('retry-btn');
 const menuBtn = document.getElementById('menu-btn');
+const muteBtn = document.getElementById('mute-btn');
 
 const scoreVal = document.getElementById('score-val');
 const coinsVal = document.getElementById('coins-val');
@@ -24,15 +25,49 @@ const dialogueText = document.getElementById('dialogue-text');
 
 // --- Save System (localStorage) ---
 const SAVE_KEY = 'dev_international_run_save_v1';
-let saveData = { version: 1, bestScore: 0, totalCoins: 0, selectedStaffId: 'all' };
+const UPGRADE_COSTS = [0, 50, 120, 250];
+
+let saveData = {
+  version: 2,
+  bestScore: 0,
+  totalCoins: 0,
+  selectedStaffId: 'all',
+  upgrades: { shieldLevel: 0, magnetLevel: 0 },
+};
+
 try {
   const raw = localStorage.getItem(SAVE_KEY);
-  if (raw) saveData = { ...saveData, ...JSON.parse(raw) };
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    saveData = {
+      ...saveData,
+      ...parsed,
+      upgrades: { ...saveData.upgrades, ...(parsed.upgrades || {}) },
+    };
+  }
 } catch (_) {}
+
 bestVal.textContent = saveData.bestScore;
+coinsVal.textContent = saveData.totalCoins;
 
 function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
+}
+
+function getUpgradeCost(key) {
+  const lvl = saveData.upgrades[key] || 0;
+  return UPGRADE_COSTS[lvl + 1] ?? null;
+}
+
+function buyUpgrade(key) {
+  const cost = getUpgradeCost(key);
+  if (!cost || saveData.totalCoins < cost) return false;
+  saveData.totalCoins -= cost;
+  saveData.upgrades[key] = (saveData.upgrades[key] || 0) + 1;
+  persistSave();
+  coinsVal.textContent = saveData.totalCoins;
+  renderShopButtons();
+  return true;
 }
 
 // --- Background Music (BGM) ---
@@ -51,6 +86,13 @@ function duckBgm(ducked) {
   bgmAudio.volume = ducked ? 0.12 : 0.35;
 }
 
+muteBtn?.addEventListener('click', () => {
+  bgmMuted = !bgmMuted;
+  bgmAudio.muted = bgmMuted;
+  if (!bgmMuted && isRunning) startBgm();
+  muteBtn.textContent = bgmMuted ? 'Sound: Off' : 'Sound: On';
+});
+
 // --- Superpowers & Dialogue Data ---
 const SUPERPOWERS = {
   kata: {
@@ -58,18 +100,10 @@ const SUPERPOWERS = {
     border: '#f97316',
     duration: 4.2,
     lines: {
-      start: [
-        'Tum sala khali gap raha hai! Puri ground mora, tu kaha bhaagibu?',
-        'Whistle baji gala, line re thaa! Aji mora din, sabu record bhangibi!',
-      ],
-      chase: [
-        'Tum sala khali gap raha hai! Mo speed dekhi bu? Bullet train bi piche rahiba!',
-        'Bada hero banuchu? Double time doud, natua aji principal office re live telecast!',
-        'Katha kam, doud besi—mo whistle sunile pahada bi thare!',
-      ],
-      gameover: [
-        'Tum sala khali gap raha hai! Kahithili na, mora samne gap chalibani!',
-      ],
+      start: ['Tum sala khali gap raha hai!', 'Whistle baji gala, line re thaa!'],
+      chase: ['Tum sala khali gap raha hai!', 'Double time doud, bunk karibu?', 'PE period re kaha lukauchu?'],
+      catch: ['Close call! Whistle sunilu na, next time bachibuni!'],
+      gameover: ['Tum sala khali gap raha hai! Detention register re lekha.'],
     },
   },
   john: {
@@ -77,18 +111,10 @@ const SUPERPOWERS = {
     border: '#3b82f6',
     duration: 3.1,
     lines: {
-      start: [
-        'Raat mein ayo doubt solve kar dunga. Pehle F = ma samjha!',
-        'Class chhod ke kahan bhaag raha hai? Projectile motion check kar!',
-      ],
-      chase: [
-        'Raat mein ayo doubt solve kar dunga! d/dx (ln x) kya hai?',
-        'Derivation skip karke kidhar ja raha hai? Escape velocity cross karega?',
-        'Ruk ja, tera physics doubt abhi clear karta hoon!',
-      ],
-      gameover: [
-        'Raat mein ayo doubt solve kar dunga — par pehle staff room chal.',
-      ],
+      start: ['Raat mein ayo doubt solve kar dunga.', 'Class chhod ke kahan bhaag raha hai?'],
+      chase: ['Raat mein ayo doubt solve kar dunga!', 'Ruk ja, tera physics doubt abhi clear karta hoon.', 'Derivation skip karke kidhar ja raha hai?'],
+      catch: ['Nice dodge—momentum bach gaya, par formula yaad rakh!'],
+      gameover: ['Raat mein ayo doubt solve kar dunga — par pehle staff room chal.'],
     },
   },
   bomber: {
@@ -96,16 +122,10 @@ const SUPERPOWERS = {
     border: '#a855f7',
     duration: 2.9,
     lines: {
-      start: [
-        'Kone mein ayo. Gate lock kar diya, ab kahan jayega?',
-      ],
-      chase: [
-        'Kone mein ayo! Corridor mein bomb drop ho raha hai!',
-        'Idhar aa, warden check chal raha hai — sambhal ke!',
-      ],
-      gameover: [
-        'Kone mein ayo. Aaj tera final check hai.',
-      ],
+      start: ['Kone mein ayo.', 'Gate lock kar diya, ab kahan jayega?'],
+      chase: ['Kone mein ayo!', 'Idhar aa, warden check chal raha hai.', 'ID card kouthi? Corridor re ruk!'],
+      catch: ['Blast radius miss! Next lane check kar.'],
+      gameover: ['Kone mein ayo. Aaj tera final check hai.'],
     },
   },
   bagha: {
@@ -113,16 +133,10 @@ const SUPERPOWERS = {
     border: '#f59e0b',
     duration: 2.9,
     lines: {
-      start: [
-        'Bagha akhi ru kehi banchi paribeni. Laser lock activated!',
-      ],
-      chase: [
-        'Bagha akhi ru kehi banchi paribeni! Frame ru bahar jaibuni!',
-        'Mo laser beam dekhi bu? Side lane re bi dhari nebi!',
-      ],
-      gameover: [
-        'Bagha akhi ru kehi banchi paribeni.',
-      ],
+      start: ['Bagha akhi ru kehi banchi paribeni.', 'Velocity check karuchi, doudile chalibani.'],
+      chase: ['Bagha akhi ru kehi banchi paribeni!', 'Frame ru bahar jaibuni, dhari nebi.', 'Friction kam karibi, break lagaa!'],
+      catch: ['Beam graze! Thoda bhi rukile lock heijiba.'],
+      gameover: ['Bagha akhi ru kehi banchi paribeni.'],
     },
   },
   doremon_bata: {
@@ -130,22 +144,16 @@ const SUPERPOWERS = {
     border: '#10b981',
     duration: 3.2,
     lines: {
-      start: [
-        'Ee pila chida ho! Benzene ring bhuligalu ki?',
-      ],
-      chase: [
-        'Ee pila chida ho! SN1 ya SN2—jawab de nahi ta chalk gas!',
-        'Reaction mechanism skip karibu? Lab re dhora padigalu!',
-      ],
-      gameover: [
-        'Ee pila chida ho! Dhora padigalu na.',
-      ],
+      start: ['Ee pila chida ho!', 'Lab table chhadi kuade jaichu?'],
+      chase: ['Ee pila chida ho!', 'Chalk dust re bharidebi, ruk!', 'Beaker bhangiki palaijibu?'],
+      catch: ['Clean slide! Chalk gas ru banchigalu.'],
+      gameover: ['Ee pila chida ho! Dhora padigalu na.'],
     },
   },
 };
 
 let dialogues = {};
-fetch('dialogues.json')
+fetch('dialogues.json', { cache: 'no-store' })
   .then(r => r.json())
   .then(d => {
     if (d && typeof d === 'object') dialogues = d;
@@ -161,6 +169,7 @@ const STAFF = [
 ];
 
 const staffGrid = document.getElementById('staff-grid');
+const shopGrid = document.getElementById('shop-grid');
 
 function pickStaff() {
   if (saveData.selectedStaffId && saveData.selectedStaffId !== 'all') {
@@ -208,7 +217,31 @@ function renderStaffPicker() {
   });
 }
 
-// --- Three.js Setup (Grounded 3D + Lighting) ---
+function renderShopButtons() {
+  if (!shopGrid) return;
+  shopGrid.innerHTML = '';
+
+  const items = [
+    { key: 'shieldLevel', title: 'Chalk Shield' },
+    { key: 'magnetLevel', title: 'Coin Magnet' },
+  ];
+
+  items.forEach(({ key, title }) => {
+    const lvl = saveData.upgrades[key] || 0;
+    const cost = getUpgradeCost(key);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'shop-btn';
+    btn.disabled = !cost || saveData.totalCoins < cost;
+    btn.textContent = cost
+      ? `${title} Lv.${lvl} (${cost} coins)`
+      : `${title} MAX (Lv.${lvl})`;
+    btn.addEventListener('click', () => buyUpgrade(key));
+    shopGrid.appendChild(btn);
+  });
+}
+
+// --- Three.js Setup (Cached Materials & Geometries) ---
 const scene = new THREE.Scene();
 const skyFallbackColor = new THREE.Color(0x6fb4ff);
 scene.background = skyFallbackColor;
@@ -234,7 +267,20 @@ if (renderer) {
   renderer.toneMappingExposure = 1.05;
 }
 
-// Equirectangular Sky & Environment Map
+const matCache = new Map();
+function stdMat(color, roughness = 0.65, metalness = 0.05) {
+  const key = `${color}_${roughness}_${metalness}`;
+  if (!matCache.has(key)) {
+    matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness, metalness }));
+  }
+  return matCache.get(key);
+}
+
+const coinGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.16, 16);
+const coinMat = stdMat(0xfacc15, 0.22, 0.85);
+const volleyOrbGeo = new THREE.SphereGeometry(0.32, 10, 10);
+const volleyOrbMat = new THREE.MeshBasicMaterial({ color: 0x60a5fa });
+
 const textureLoader = new THREE.TextureLoader();
 textureLoader.load(
   'assets/rural_asphalt_road_1k.png',
@@ -244,22 +290,12 @@ textureLoader.load(
     tex.anisotropy = 4;
     scene.background = tex;
     scene.environment = tex;
-    if ('environmentIntensity' in scene) {
-      scene.environmentIntensity = 0.6;
-    }
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.6;
   },
   undefined,
-  (err) => {
-    console.error('Sky texture load failed:', err);
-    scene.background = skyFallbackColor;
-  }
+  () => { scene.background = skyFallbackColor; }
 );
 
-function stdMat(color, roughness = 0.65, metalness = 0.05) {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
-}
-
-// Procedural Asphalt Texture
 function makeRoadTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
@@ -297,7 +333,6 @@ function makeRoadTexture() {
 
 const roadTex = makeRoadTexture();
 
-// Procedural Alpha-Cutout Leaf Cluster Texture
 function makeLeafClusterTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -325,25 +360,13 @@ function makeLeafClusterTexture() {
     ctx.fill();
   });
 
-  for (let i = 0; i < 140; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const dist = Math.random() * 92;
-    const x = 128 + Math.cos(angle) * dist;
-    const y = 128 + Math.sin(angle) * dist * 0.85;
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(92,136,66,0.65)' : 'rgba(26,48,18,0.7)';
-    ctx.beginPath();
-    ctx.ellipse(x, y, 7 + Math.random() * 6, 3.5 + Math.random() * 3, angle, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-const leafClusterTex = makeLeafClusterTexture();
 const sharedLeafMat = new THREE.MeshStandardMaterial({
-  map: leafClusterTex,
+  map: makeLeafClusterTexture(),
   alphaTest: 0.35,
   side: THREE.DoubleSide,
   roughness: 0.9,
@@ -351,19 +374,11 @@ const sharedLeafMat = new THREE.MeshStandardMaterial({
 });
 
 // Lighting
-const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3b4d33, 0.9);
-scene.add(hemi);
-
+scene.add(new THREE.HemisphereLight(0xdbeafe, 0x3b4d33, 0.9));
 const sun = new THREE.DirectionalLight(0xfff4de, 1.75);
 sun.position.set(18, 30, 16);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.near = 2;
-sun.shadow.camera.far = 110;
-sun.shadow.camera.left = -30;
-sun.shadow.camera.right = 30;
-sun.shadow.camera.top = 30;
-sun.shadow.camera.bottom = -30;
 sun.shadow.bias = -0.0005;
 scene.add(sun);
 
@@ -371,7 +386,7 @@ const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
 rimLight.position.set(-16, 12, -25);
 scene.add(rimLight);
 
-// --- Track & Campus Dome Backdrop ---
+// --- Track & Backdrop ---
 const LANE_WIDTH = 2.8;
 const TRACK_LEN = 150;
 
@@ -384,50 +399,33 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 [-5.35, 5.35].forEach(x => {
-  const curb = new THREE.Mesh(
-    new THREE.BoxGeometry(0.42, 0.42, TRACK_LEN),
-    stdMat(0xb8bec6, 0.88, 0.02)
-  );
+  const curb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, TRACK_LEN), stdMat(0xb8bec6, 0.88, 0.02));
   curb.position.set(x, -0.06, -45);
-  curb.receiveShadow = true;
   scene.add(curb);
 });
 
 [-6.7, 6.7].forEach(x => {
-  const walk = new THREE.Mesh(
-    new THREE.BoxGeometry(2.3, 0.36, TRACK_LEN),
-    stdMat(0x8a9199, 0.92, 0.02)
-  );
+  const walk = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.36, TRACK_LEN), stdMat(0x8a9199, 0.92, 0.02));
   walk.position.set(x, -0.14, -45);
-  walk.receiveShadow = true;
   scene.add(walk);
 });
 
 [-12.5, 12.5].forEach(x => {
-  const grass = new THREE.Mesh(
-    new THREE.BoxGeometry(10.5, 0.4, TRACK_LEN),
-    stdMat(0x3b5d2b, 0.96, 0.0)
-  );
+  const grass = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.4, TRACK_LEN), stdMat(0x3b5d2b, 0.96, 0.0));
   grass.position.set(x, -0.26, -45);
-  grass.receiveShadow = true;
   scene.add(grass);
 });
 
 const domeGroup = new THREE.Group();
 const domeBase = new THREE.Mesh(new THREE.BoxGeometry(24, 10, 12), stdMat(0xd6d3cd, 0.85, 0.05));
 domeBase.position.y = 5;
-domeBase.castShadow = true;
-domeBase.receiveShadow = true;
-
 const domeTrim = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.8, 12.4), stdMat(0x475569, 0.75, 0.15));
 domeTrim.position.y = 9.8;
-
 const domeTop = new THREE.Mesh(
   new THREE.SphereGeometry(9.2, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2),
   stdMat(0x355c7d, 0.78, 0.1)
 );
 domeTop.position.y = 10;
-domeTop.castShadow = true;
 domeGroup.add(domeBase, domeTrim, domeTop);
 domeGroup.position.set(0, 0, -98);
 scene.add(domeGroup);
@@ -447,7 +445,6 @@ function playAnim(names, loopOnce = false) {
   if (!key) return;
   const next = actions[key];
   if (next === activeAction) return;
-
   next.reset();
   next.setLoop(loopOnce ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
   next.clampWhenFinished = loopOnce;
@@ -456,13 +453,11 @@ function playAnim(names, loopOnce = false) {
   activeAction = next;
 }
 
-const loader = new GLTFLoader();
-loader.load(
+new GLTFLoader().load(
   'assets/runner.glb',
   (gltf) => {
     const model = gltf.scene;
     model.rotation.y = Math.PI;
-
     const box = new THREE.Box3().setFromObject(model);
     const size = new THREE.Vector3();
     box.getSize(size);
@@ -471,8 +466,7 @@ loader.load(
       box.setFromObject(model);
       model.position.y -= box.min.y;
     }
-
-    model.traverse((obj) => {
+    model.traverse(obj => {
       if (obj.isMesh) {
         obj.castShadow = true;
         obj.receiveShadow = true;
@@ -480,27 +474,21 @@ loader.load(
     });
     player.add(model);
 
-    if (gltf.animations && gltf.animations.length) {
+    if (gltf.animations?.length) {
       mixer = new THREE.AnimationMixer(model);
-      gltf.animations.forEach((clip) => {
-        actions[clip.name] = mixer.clipAction(clip);
-      });
-      playAnim(
-        isRunning
-          ? ['HumanArmature|Man_Run', 'Man_Run', gltf.animations[0].name]
-          : ['HumanArmature|Man_Idle', 'Man_Idle', gltf.animations[0].name]
-      );
+      gltf.animations.forEach(clip => { actions[clip.name] = mixer.clipAction(clip); });
+      playAnim(isRunning ? ['HumanArmature|Man_Run', 'Man_Run', gltf.animations[0].name] : ['HumanArmature|Man_Idle', 'Man_Idle', gltf.animations[0].name]);
     }
   },
   undefined,
-  (err) => console.error('GLB load failed:', err)
+  err => console.error('GLB load failed:', err)
 );
 
-// --- Chasing Teacher (Slim Low-Poly Rig, Hip-Pivoted Limbs) ---
+// --- Chasing Teacher ---
 const chaser = new THREE.Group();
 scene.add(chaser);
 
-const chaserCoatMat = stdMat(0x3b82f6, 0.55, 0.1);
+const chaserCoatMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.55, metalness: 0.1 });
 const chaserTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 1.15, 10), chaserCoatMat);
 chaserTorso.position.y = 1.48;
 chaserTorso.castShadow = true;
@@ -513,71 +501,73 @@ const chaserLegLPivot = new THREE.Group();
 chaserLegLPivot.position.set(-0.2, 0.96, 0);
 const chaserLegLMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.68, 4, 8), chaserLegMat);
 chaserLegLMesh.position.y = -0.46;
-chaserLegLMesh.castShadow = true;
 chaserLegLPivot.add(chaserLegLMesh);
 
 const chaserLegRPivot = new THREE.Group();
 chaserLegRPivot.position.set(0.2, 0.96, 0);
 const chaserLegRMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.68, 4, 8), chaserLegMat);
 chaserLegRMesh.position.y = -0.46;
-chaserLegRMesh.castShadow = true;
 chaserLegRPivot.add(chaserLegRMesh);
 
 const chaserArmLPivot = new THREE.Group();
 chaserArmLPivot.position.set(-0.5, 1.92, 0);
 const chaserArmLMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.58, 4, 8), chaserCoatMat);
 chaserArmLMesh.position.y = -0.36;
-chaserArmLMesh.castShadow = true;
 chaserArmLPivot.add(chaserArmLMesh);
 
 const chaserArmRPivot = new THREE.Group();
 chaserArmRPivot.position.set(0.5, 1.92, 0);
 const chaserArmRMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.58, 4, 8), chaserCoatMat);
 chaserArmRMesh.position.y = -0.36;
-chaserArmRMesh.castShadow = true;
 chaserArmRPivot.add(chaserArmRMesh);
 
 const chaserHeadGroup = new THREE.Group();
 chaserHeadGroup.position.set(0, 2.48, 0);
-
-const chaserHeadSphere = new THREE.Mesh(
-  new THREE.SphereGeometry(0.36, 16, 14),
-  stdMat(0xe2b899, 0.72, 0.02)
-);
-chaserHeadSphere.castShadow = true;
-
-const chaserFaceTexLoader = new THREE.TextureLoader();
+const chaserHeadSphere = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 14), stdMat(0xe2b899, 0.72, 0.02));
 const faceTextureCache = new Map();
 const chaserFaceMat = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide });
 const chaserBadge = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), chaserFaceMat);
 chaserBadge.position.set(0, 0.02, 0.37);
-
 const chaserRing = new THREE.Mesh(
   new THREE.RingGeometry(0.31, 0.36, 24),
   new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
 );
 chaserRing.position.set(0, 0.02, 0.375);
-
 chaserHeadGroup.add(chaserHeadSphere, chaserBadge, chaserRing);
+
 chaser.add(chaserTorso, chaserCollar, chaserLegLPivot, chaserLegRPivot, chaserArmLPivot, chaserArmRPivot, chaserHeadGroup);
 chaser.scale.setScalar(0.92);
 chaser.position.set(1.05, 0, 5.4);
 
-// Bagha Laser Eyes Beam (hidden unless active)
-const laserBeamMat = new THREE.MeshBasicMaterial({
-  color: 0xff1e42,
-  transparent: true,
-  opacity: 0.85,
-});
-const laserBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 8), laserBeamMat);
+// Superpower VFX Meshes
+const laserBeam = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.07, 0.07, 1, 8),
+  new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.85 })
+);
 laserBeam.rotation.x = Math.PI / 2;
 laserBeam.visible = false;
 scene.add(laserBeam);
-let laserTimer = 0;
 
+const chalkCloud = new THREE.Mesh(
+  new THREE.SphereGeometry(2.6, 14, 12),
+  new THREE.MeshBasicMaterial({ color: 0xd1fae5, transparent: true, opacity: 0.45 })
+);
+chalkCloud.visible = false;
+scene.add(chalkCloud);
+
+let laserTimer = 0;
+let chalkCloudTimer = 0;
+let volleyTimer = 0;
 let chaserFollowX = 0;
 let cameraShakeTimer = 0;
 let cameraShakePower = 0;
+let runShield = 0;
+
+const bombs = [];
+const volleyOrbs = [];
+const obstacles = [];
+const coinMeshes = [];
+const sceneryProps = [];
 
 function syncChaserToStaff(staff) {
   chaserCoatMat.color.setHex(staff.color);
@@ -588,10 +578,9 @@ function syncChaserToStaff(staff) {
     chaserRing.visible = true;
     return;
   }
-
-  chaserFaceTexLoader.load(
+  textureLoader.load(
     staff.face,
-    (tex) => {
+    tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       faceTextureCache.set(staff.id, tex);
       chaserFaceMat.map = tex;
@@ -607,44 +596,52 @@ function syncChaserToStaff(staff) {
   );
 }
 
-// --- Bombs & Superpower Projectiles ---
-const bombs = [];
-
 function spawnBomberBomb(targetLaneX) {
   const bomb = new THREE.Group();
-  const sphere = new THREE.Mesh(
-    new THREE.SphereGeometry(0.45, 14, 12),
-    stdMat(0x18181b, 0.35, 0.7)
-  );
-  sphere.castShadow = true;
-  const fuse = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.06, 0.32, 6),
-    stdMat(0xfacc15, 0.4, 0.2)
-  );
+  const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 12), stdMat(0x18181b, 0.35, 0.7));
+  const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.32, 6), stdMat(0xfacc15, 0.4, 0.2));
   fuse.position.y = 0.52;
-  const spark = new THREE.Mesh(
-    new THREE.SphereGeometry(0.14, 8, 8),
-    new THREE.MeshBasicMaterial({ color: 0xff5500 })
-  );
+  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff5500 }));
   spark.position.y = 0.7;
   bomb.add(sphere, fuse, spark);
   bomb.position.set(targetLaneX, 2.2, -62);
   scene.add(bomb);
-  bombs.push({ mesh: bomb, vy: -4, exploded: false });
+  bombs.push({ mesh: bomb, vy: -4 });
 }
 
-function triggerLaserSweep() {
-  laserTimer = 0.65;
-  laserBeam.visible = true;
+function triggerKataShockwave() {
+  cameraShakeTimer = 0.35;
+  cameraShakePower = 0.3;
+  speed = Math.min(44, speed + 3);
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const obs = obstacles[i];
+    if (obs.position.z < 0 && obs.position.z > -32 && Math.abs(obs.position.x - player.position.x) < 1.8) {
+      scene.remove(obs);
+      obstacles.splice(i, 1);
+    }
+  }
 }
 
-// --- Callout Banner ---
+function triggerPhysicsVolley() {
+  volleyTimer = 1.6;
+  const orb = new THREE.Mesh(volleyOrbGeo, volleyOrbMat);
+  orb.position.set(chaser.position.x, 1.8, chaser.position.z - 1.5);
+  scene.add(orb);
+  volleyOrbs.push({ mesh: orb, life: 1.4 });
+}
+
+function triggerChalkCloud() {
+  chalkCloudTimer = 1.8;
+  chalkCloud.position.set(player.position.x, 1.4, -22);
+  chalkCloud.visible = true;
+}
+
 let dialogueTimer = 0;
 function showCallout(staff, eventKey = 'chase') {
   const power = SUPERPOWERS[staff.id] || SUPERPOWERS.kata;
-  const jsonPool = dialogues[staff.id] && dialogues[staff.id][eventKey];
+  const jsonPool = dialogues[staff.id]?.[eventKey];
   const powerPool = power.lines[eventKey] || power.lines.chase;
-  const pool = (Array.isArray(jsonPool) && jsonPool.length) ? jsonPool : powerPool;
+  const pool = Array.isArray(jsonPool) && jsonPool.length ? jsonPool : powerPool;
   const line = pool[Math.floor(Math.random() * pool.length)] || `${staff.name}: Stop right there!`;
 
   dialogueName.textContent = `${staff.name} • ${power.tag}`;
@@ -656,17 +653,15 @@ function showCallout(staff, eventKey = 'chase') {
   dialogueBox.classList.remove('hidden');
   dialogueTimer = power.duration;
 
-  if (staff.id === 'kata' && isRunning) {
-    cameraShakeTimer = 0.28;
-    cameraShakePower = 0.24;
-  } else if (staff.id === 'bagha' && isRunning) {
-    triggerLaserSweep();
-  } else if (staff.id === 'bomber' && isRunning) {
-    spawnBomberBomb(lane * LANE_WIDTH);
-  }
+  if (!isRunning) return;
+  if (staff.id === 'kata') triggerKataShockwave();
+  else if (staff.id === 'bagha') laserTimer = 0.65, (laserBeam.visible = true);
+  else if (staff.id === 'bomber') spawnBomberBomb(lane * LANE_WIDTH);
+  else if (staff.id === 'john') triggerPhysicsVolley();
+  else if (staff.id === 'doremon_bata') triggerChalkCloud();
 }
 
-// --- State ---
+// --- Game State ---
 let isRunning = false;
 let lane = 0;
 let targetX = 0;
@@ -681,42 +676,25 @@ let sceneryTimer = 0;
 let calloutCooldown = 5;
 
 if (renderer) {
-  canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    isRunning = false;
-  });
-
-  canvas.addEventListener('webglcontextrestored', () => {
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); isRunning = false; });
+  canvas.addEventListener('webglcontextrestored', () => renderer.setSize(window.innerWidth, window.innerHeight));
 }
 
 renderStaffPicker();
+renderShopButtons();
 syncChaserToStaff(pickStaff());
 
-const obstacles = [];
-const coinMeshes = [];
-const sceneryProps = [];
-
-// --- Scenery Builders ---
 function createTree() {
   const tree = new THREE.Group();
-
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.34, 2.8, 8),
-    stdMat(0x523a28, 0.95, 0.0)
-  );
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 2.8, 8), stdMat(0x523a28, 0.95, 0.0));
   trunk.position.y = 1.4;
-  trunk.castShadow = true;
   tree.add(trunk);
 
   const cardGeo = new THREE.PlaneGeometry(3.8, 3.6);
-  const angles = [0, Math.PI * 0.33, Math.PI * 0.66];
-  angles.forEach((rotY, idx) => {
+  [0, Math.PI * 0.33, Math.PI * 0.66].forEach((rotY, idx) => {
     const card = new THREE.Mesh(cardGeo, sharedLeafMat);
     card.position.set((idx - 1) * 0.25, 3.55 + (idx === 1 ? 0.35 : 0), 0);
     card.rotation.y = rotY + (Math.random() - 0.5) * 0.3;
-    card.castShadow = true;
     tree.add(card);
   });
 
@@ -729,13 +707,9 @@ function createLampPost(side) {
   const post = new THREE.Group();
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 5.6, 10), stdMat(0x334155, 0.5, 0.65));
   pole.position.y = 2.8;
-  pole.castShadow = true;
   const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.15, 0.15), stdMat(0x475569, 0.5, 0.65));
   arm.position.set(side * -0.7, 5.55, 0);
-  const bulb = new THREE.Mesh(
-    new THREE.BoxGeometry(0.5, 0.16, 0.28),
-    new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfde68a, emissiveIntensity: 1.4 })
-  );
+  const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.28), stdMat(0xfffbeb, 0.2, 0.1));
   bulb.position.set(side * -1.25, 5.44, 0);
   post.add(pole, arm, bulb);
   return post;
@@ -745,8 +719,7 @@ function spawnSceneryRow() {
   [-1, 1].forEach(side => {
     const useLamp = Math.random() < 0.35;
     const prop = useLamp ? createLampPost(side) : createTree();
-    const xPos = useLamp ? side * 6.2 : side * (9.2 + Math.random() * 3.0);
-    prop.position.set(xPos, 0, -94);
+    prop.position.set(useLamp ? side * 6.2 : side * (9.2 + Math.random() * 3.0), 0, -94);
     scene.add(prop);
     sceneryProps.push(prop);
   });
@@ -762,69 +735,35 @@ for (let z = -6; z >= -94; z -= 14) {
   });
 }
 
-// --- School Obstacle Builders ---
 function createSchoolObstacle(kind, staff) {
   const group = new THREE.Group();
-  let minY = 0;
-  let maxY = 1.5;
+  let minY = 0, maxY = 1.5;
 
   if (kind === 'bag') {
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.05, 0.9), stdMat(staff.color, 0.65, 0.08));
     body.position.y = 0.525;
-    body.castShadow = true;
-    const pocket = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 0.2), stdMat(0x1e293b, 0.7, 0.1));
-    pocket.position.set(0, 0.38, 0.5);
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.95), stdMat(0x0f172a, 0.8, 0.05));
-    strap.position.set(0, 0.98, 0);
-    group.add(body, pocket, strap);
-    minY = 0;
-    maxY = 1.25;
+    group.add(body);
+    minY = 0; maxY = 1.25;
   } else if (kind === 'cone') {
     [-0.55, 0.55].forEach(x => {
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.68), stdMat(0x1f2937, 0.85, 0.1));
-      base.position.set(x, 0.06, 0);
       const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 12), stdMat(0xf97316, 0.55, 0.05));
       cone.position.set(x, 0.65, 0);
-      cone.castShadow = true;
-      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.18, 12), stdMat(0xf8fafc, 0.5, 0.05));
-      stripe.position.set(x, 0.68, 0);
-      group.add(base, cone, stripe);
+      group.add(cone);
     });
-    minY = 0;
-    maxY = 1.2;
+    minY = 0; maxY = 1.2;
   } else if (kind === 'shutter') {
     const board = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.05, 0.38), stdMat(staff.color, 0.45, 0.15));
     board.position.y = 2.45;
-    board.castShadow = true;
-    const poleMat = stdMat(0x475569, 0.5, 0.6);
-    [-1.05, 1.05].forEach(px => {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 8), poleMat);
-      pole.position.set(px, 1.5, 0);
-      pole.castShadow = true;
-      group.add(pole);
-    });
     group.add(board);
-    minY = 1.9;
-    maxY = 3.1;
+    minY = 1.9; maxY = 3.1;
   } else {
     const wood = stdMat(0x92400e, 0.8, 0.05);
-    const frame = stdMat(0x334155, 0.55, 0.55);
     const top1 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.18, 1.2), wood);
     top1.position.y = 1.05;
-    top1.castShadow = true;
     const top2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.18, 1.1), wood);
     top2.position.y = 2.05;
-    top2.castShadow = true;
-    const legGeo = new THREE.BoxGeometry(0.14, 2.05, 0.14);
-    [[-0.9, -0.45], [0.9, -0.45], [-0.9, 0.45], [0.9, 0.45]].forEach(([lx, lz]) => {
-      const leg = new THREE.Mesh(legGeo, frame);
-      leg.position.set(lx, 1.025, lz);
-      leg.castShadow = true;
-      group.add(leg);
-    });
     group.add(top1, top2);
-    minY = 0;
-    maxY = 2.25;
+    minY = 0; maxY = 2.25;
   }
 
   group.userData = { type: 'obstacle', kind, staff, minY, maxY };
@@ -835,39 +774,33 @@ function resetGame() {
   obstacles.forEach(o => scene.remove(o));
   coinMeshes.forEach(c => scene.remove(c));
   bombs.forEach(b => scene.remove(b.mesh));
-  obstacles.length = 0;
-  coinMeshes.length = 0;
-  bombs.length = 0;
+  volleyOrbs.forEach(o => scene.remove(o.mesh));
+  obstacles.length = coinMeshes.length = bombs.length = volleyOrbs.length = 0;
 
-  laserTimer = 0;
-  laserBeam.visible = false;
-  cameraShakeTimer = 0;
+  laserTimer = chalkCloudTimer = volleyTimer = cameraShakeTimer = 0;
+  laserBeam.visible = chalkCloud.visible = false;
   camera.position.x = 0;
 
-  lane = 0;
-  targetX = 0;
+  lane = targetX = chaserFollowX = yVel = score = coins = 0;
   player.position.set(0, 0, 0);
   player.scale.set(1, 1, 1);
-  chaserFollowX = 0;
   chaser.position.set(1.05, 0, 5.4);
-  yVel = 0;
   isJumping = false;
   slideTimer = 0;
   speed = 22;
-  score = 0;
-  coins = 0;
   spawnTimer = 0.7;
   sceneryTimer = 0;
   calloutCooldown = 3.5;
 
   scoreVal.textContent = '0';
-  coinsVal.textContent = '0';
+  coinsVal.textContent = String(saveData.totalCoins);
   dialogueBox.classList.add('hidden');
   playAnim(['HumanArmature|Man_Idle', 'Man_Idle']);
 }
 
 function startGame() {
   resetGame();
+  runShield = saveData.upgrades.shieldLevel > 0 ? 1 : 0;
   const activeStaff = pickStaff();
   syncChaserToStaff(activeStaff);
   isRunning = true;
@@ -880,21 +813,37 @@ function startGame() {
   showCallout(activeStaff, 'start');
 }
 
+function handleHit(obstacleToRemove = null) {
+  if (runShield > 0) {
+    runShield -= 1;
+    cameraShakeTimer = 0.22;
+    cameraShakePower = 0.2;
+    if (obstacleToRemove) {
+      scene.remove(obstacleToRemove);
+      const idx = obstacles.indexOf(obstacleToRemove);
+      if (idx !== -1) obstacles.splice(idx, 1);
+    }
+    return false;
+  }
+  endGame();
+  return true;
+}
+
 function endGame() {
   if (!isRunning) return;
   isRunning = false;
   duckBgm(true);
-  laserBeam.visible = false;
+  laserBeam.visible = chalkCloud.visible = false;
+
   const caughtStaff = pickStaff();
   syncChaserToStaff(caughtStaff);
   chaser.position.set(player.position.x + 0.45, 0, player.position.z + 2.3);
   showCallout(caughtStaff, 'gameover');
   playAnim(['HumanArmature|Man_Death', 'Man_Death'], true);
   if (navigator.vibrate) navigator.vibrate(140);
+
   const roundedScore = Math.floor(score);
-  if (roundedScore > saveData.bestScore) {
-    saveData.bestScore = roundedScore;
-  }
+  if (roundedScore > saveData.bestScore) saveData.bestScore = roundedScore;
   saveData.totalCoins += coins;
   persistSave();
 
@@ -902,12 +851,13 @@ function endGame() {
   finalCoins.textContent = coins;
   finalBest.textContent = saveData.bestScore;
   bestVal.textContent = saveData.bestScore;
+  coinsVal.textContent = saveData.totalCoins;
+  renderShopButtons();
 
   hud.classList.add('hidden');
   gameoverScreen.classList.remove('hidden');
 }
 
-// --- Spawner ---
 const OBSTACLE_KINDS = ['bag', 'cone', 'shutter', 'desk'];
 
 function spawnWave() {
@@ -920,21 +870,16 @@ function spawnWave() {
   scene.add(obs);
   obstacles.push(obs);
 
-  const coinLane = (chosenLane + 1) > 1 ? -1 : chosenLane + 1;
+  const coinLane = chosenLane + 1 > 1 ? -1 : chosenLane + 1;
   for (let i = 0; i < 3; i++) {
-    const coin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.45, 0.16, 16),
-      stdMat(0xfacc15, 0.22, 0.85)
-    );
+    const coin = new THREE.Mesh(coinGeo, coinMat);
     coin.rotation.x = Math.PI / 2;
     coin.position.set(coinLane * LANE_WIDTH, 1.1, -69 - i * 2.6);
-    coin.castShadow = true;
     scene.add(coin);
     coinMeshes.push(coin);
   }
 }
 
-// --- Controls (Keyboard + Touch Swipe) ---
 function moveLane(dir) {
   if (!isRunning) return;
   startBgm();
@@ -976,22 +921,18 @@ canvas.addEventListener('touchstart', e => {
 canvas.addEventListener('touchend', e => {
   const dx = e.changedTouches[0].clientX - touchStartX;
   const dy = e.changedTouches[0].clientY - touchStartY;
-  if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 28) {
-    moveLane(dx > 0 ? 1 : -1);
-  } else if (Math.abs(dy) > 28) {
-    if (dy < 0) jump();
-    else slide();
-  }
+  if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 28) moveLane(dx > 0 ? 1 : -1);
+  else if (Math.abs(dy) > 28) (dy < 0 ? jump() : slide());
 }, { passive: true });
 
 playBtn.addEventListener('click', startGame);
 retryBtn.addEventListener('click', startGame);
-
 menuBtn?.addEventListener('click', () => {
   bgmAudio.pause();
   bgmAudio.currentTime = 0;
   resetGame();
   renderStaffPicker();
+  renderShopButtons();
   syncChaserToStaff(pickStaff());
   gameoverScreen.classList.add('hidden');
   startScreen.classList.remove('hidden');
@@ -1003,7 +944,6 @@ window.addEventListener('resize', () => {
   if (renderer) renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// --- Main Loop ---
 const clock = new THREE.Clock();
 const _laserStart = new THREE.Vector3();
 const _laserEnd = new THREE.Vector3();
@@ -1014,25 +954,15 @@ function animate() {
   const elapsed = clock.elapsedTime;
   if (mixer) mixer.update(dt);
 
-  if (scene.background && scene.background.isTexture && 'backgroundRotation' in scene) {
-    scene.backgroundRotation.y = (scene.backgroundRotation.y || 0) + (isRunning ? dt * 0.015 : 0);
-  }
-
-  const chaseTargetX = THREE.MathUtils.lerp(chaserFollowX, player.position.x + 1.05, Math.min(1, dt * 6.5));
-  chaserFollowX = chaseTargetX;
-  chaser.position.x = THREE.MathUtils.lerp(chaser.position.x, chaseTargetX, dt * 9);
+  chaserFollowX = THREE.MathUtils.lerp(chaserFollowX, player.position.x + 1.05, Math.min(1, dt * 6.5));
+  chaser.position.x = THREE.MathUtils.lerp(chaser.position.x, chaserFollowX, dt * 9);
 
   if (isRunning) {
     const swing = Math.sin(elapsed * 14) * 0.65;
-    chaserLegLPivot.rotation.x = swing;
-    chaserLegRPivot.rotation.x = -swing;
-    chaserArmLPivot.rotation.x = -swing * 0.8;
-    chaserArmRPivot.rotation.x = swing * 0.8;
+    chaserLegLPivot.rotation.x = chaserArmRPivot.rotation.x = swing;
+    chaserLegRPivot.rotation.x = chaserArmLPivot.rotation.x = -swing;
   } else {
-    chaserLegLPivot.rotation.x = 0;
-    chaserLegRPivot.rotation.x = 0;
-    chaserArmLPivot.rotation.x = 0;
-    chaserArmRPivot.rotation.x = 0;
+    chaserLegLPivot.rotation.x = chaserLegRPivot.rotation.x = chaserArmLPivot.rotation.x = chaserArmRPivot.rotation.x = 0;
   }
 
   if (cameraShakeTimer > 0) {
@@ -1054,12 +984,31 @@ function animate() {
     if (laserTimer <= 0) laserBeam.visible = false;
   }
 
+  if (chalkCloudTimer > 0) {
+    chalkCloudTimer -= dt;
+    chalkCloud.position.z += speed * 0.45 * dt;
+    chalkCloud.rotation.y += dt * 1.5;
+    if (chalkCloudTimer <= 0) chalkCloud.visible = false;
+  }
+
+  for (let i = volleyOrbs.length - 1; i >= 0; i--) {
+    const o = volleyOrbs[i];
+    o.life -= dt;
+    o.mesh.position.z -= speed * 1.4 * dt;
+    o.mesh.position.y = 1.6 + Math.sin(elapsed * 12 + i) * 0.4;
+    if (o.life <= 0) {
+      scene.remove(o.mesh);
+      volleyOrbs.splice(i, 1);
+    }
+  }
+
   if (dialogueTimer > 0) {
     dialogueTimer -= dt;
     if (dialogueTimer <= 0) dialogueBox.classList.add('hidden');
   }
 
   if (isRunning) {
+    const spawnPace = chalkCloudTimer > 0 ? 1.25 : 1;
     speed = Math.min(44, speed + dt * 0.45);
     roadTex.offset.y -= (speed * dt) / 10;
     score += dt * speed * 0.6;
@@ -1082,15 +1031,13 @@ function animate() {
 
     if (slideTimer > 0) {
       slideTimer -= dt;
-      if (slideTimer <= 0) {
-        player.scale.set(1, 1, 1);
-      }
+      if (slideTimer <= 0) player.scale.set(1, 1, 1);
     }
 
     const playerMinY = player.position.y;
     const playerMaxY = player.position.y + (slideTimer > 0 ? 1.55 : 2.9);
 
-    spawnTimer -= dt;
+    spawnTimer -= dt * spawnPace;
     if (spawnTimer <= 0) {
       spawnWave();
       spawnTimer = Math.max(0.75, 1.55 - (speed - 22) * 0.025);
@@ -1127,7 +1074,7 @@ function animate() {
       if (dx < 1.15 && dz < 0.95) {
         const { minY, maxY } = obs.userData;
         if (playerMaxY > minY && playerMinY < maxY) {
-          endGame();
+          if (handleHit(obs)) break;
         }
       }
       if (obs.position.z > 14) {
@@ -1136,16 +1083,25 @@ function animate() {
       }
     }
 
+    const magnetLvl = saveData.upgrades.magnetLevel || 0;
+    const volleyActive = volleyTimer > 0;
+
     for (let i = coinMeshes.length - 1; i >= 0; i--) {
       const coin = coinMeshes[i];
       coin.position.z += speed * dt;
       coin.rotation.z += dt * 4.5;
+
+      if ((magnetLvl > 0 && coin.position.z > -12 - magnetLvl * 4) || (volleyActive && coin.position.z > -22)) {
+        coin.position.x = THREE.MathUtils.lerp(coin.position.x, player.position.x, dt * 6);
+        coin.position.y = THREE.MathUtils.lerp(coin.position.y, player.position.y + 1.1, dt * 6);
+      }
+
       const dx = Math.abs(coin.position.x - player.position.x);
       const dz = Math.abs(coin.position.z - player.position.z);
       const dy = Math.abs(coin.position.y - (player.position.y + 1.1));
       if (dx < 1.25 && dz < 1.25 && dy < 1.5) {
         coins += 1;
-        coinsVal.textContent = coins;
+        coinsVal.textContent = String(saveData.totalCoins + coins);
         scene.remove(coin);
         coinMeshes.splice(i, 1);
         continue;
@@ -1168,7 +1124,10 @@ function animate() {
       const dx = Math.abs(b.mesh.position.x - player.position.x);
       const dz = Math.abs(b.mesh.position.z - player.position.z);
       if (dx < 1.0 && dz < 1.0 && player.position.y < 1.4) {
-        endGame();
+        scene.remove(b.mesh);
+        bombs.splice(i, 1);
+        if (handleHit(null)) break;
+        continue;
       }
       if (b.mesh.position.z > 14) {
         scene.remove(b.mesh);
